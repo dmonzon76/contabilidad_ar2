@@ -332,7 +332,7 @@ class CreditNoteTests(BaseSalesTestCase):
         self.assertEqual(
             JournalEntry.objects.count(),
             2,
-        )    
+        )
     def test_credit_note_does_not_duplicate_reversal(self):
         """
         Emitir dos veces la misma Nota de Crédito
@@ -490,4 +490,124 @@ class CreditNoteTests(BaseSalesTestCase):
         self.assertEqual(
             JournalEntry.objects.count(),
             2,
-        )    
+        )
+
+
+    def test_credit_note_restores_stock_quantity(self):
+        """
+        Una Nota de Crédito debe restaurar
+        el stock descontado por la venta.
+        """
+
+        company = self.create_company()
+
+        customer = self.create_customer(company)
+
+        product = Product.objects.create(
+            company=company,
+            name="Test Product",
+            sku="PROD003",
+            type="PRODUCT",
+            price=Decimal("100.00"),
+        )
+
+        location = Location.objects.create(
+            company=company,
+            code="MAIN",
+            name="Main Warehouse",
+        )
+
+        inventory_item = InventoryItem.objects.create(
+            company=company,
+            product=product,
+            location=location,
+            quantity=Decimal("100"),
+            min_stock=Decimal("0"),
+        )
+
+        sale = Sale.objects.create(
+            company=company,
+            customer=customer,
+        )
+
+        SaleItem.objects.create(
+            sale=sale,
+            product=product,
+            description="Test Product",
+            quantity=Decimal("5"),
+            unit_price=Decimal("100"),
+        )
+
+        inventory.integration.validate_inventory_before_issue(sale)
+
+        inventory.integration.update_inventory_from_sale(sale)
+
+        inventory_item.refresh_from_db()
+
+        self.assertEqual(
+            inventory_item.quantity,
+            Decimal("95"),
+        )
+
+        credit_note = CreditNote.objects.create(
+            company=company,
+            sale=sale,
+            customer=customer,
+            reason="Stock restore",
+            total_amount=Decimal("500"),
+        )
+
+        CreditNoteService.issue_credit_note(credit_note)
+
+        inventory_item.refresh_from_db()
+
+        self.assertEqual(
+            inventory_item.quantity,
+            Decimal("100"),
+        )
+
+    def test_credit_note_does_not_create_inventory_for_services(self):
+        """
+        Una Nota de Crédito sobre un servicio
+        no debe generar movimientos de inventario.
+        """
+
+        company = self.create_company()
+
+        customer = self.create_customer(company)
+
+        service = Product.objects.create(
+            company=company,
+            name="Consulting Service",
+            sku="SERV001",
+            type="SERVICE",
+            price=Decimal("1000.00"),
+        )
+
+        sale = Sale.objects.create(
+            company=company,
+            customer=customer,
+        )
+
+        SaleItem.objects.create(
+            sale=sale,
+            product=service,
+            description="Consulting Service",
+            quantity=Decimal("1"),
+            unit_price=Decimal("1000"),
+        )
+
+        credit_note = CreditNote.objects.create(
+            company=company,
+            sale=sale,
+            customer=customer,
+            reason="Service cancellation",
+            total_amount=Decimal("1000"),
+        )
+
+        CreditNoteService.issue_credit_note(credit_note)
+
+        self.assertEqual(
+            InventoryMovement.objects.count(),
+            0,
+        )
