@@ -10,6 +10,8 @@ __all__ = [
     "Customer",
     "Sale",
     "SaleItem",
-    "CreditNote"
+    "CreditNote",
+    "CreditNoteItem"
 ]
 
+from .credit_note_item import CreditNoteItem

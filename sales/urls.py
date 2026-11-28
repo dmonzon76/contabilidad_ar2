@@ -1,5 +1,7 @@
 from django.urls import path
 
+from sales.views.credit_note_create import CreditNoteCreateView
+
 from .views.dashboard import sales_dashboard
 from .views.sales import (
     SaleCreateView,
@@ -42,5 +44,10 @@ urlpatterns = [
         "<int:pk>/issue/",
         issue_sale,
         name="issue_sale",
+    ),
+    path(
+        "<int:sale_id>/credit-notes/create/",
+        CreditNoteCreateView.as_view(),
+        name="credit_note_create",
     ),
 ]

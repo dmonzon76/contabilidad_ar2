@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+{% load l10n %}
+
+{% block title %}
+Create Credit Note
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+
+        <div>
+            <h2 class="mb-1">
+                Create Credit Note
+            </h2>
+
+            <p class="text-muted mb-0">
+                Create a partial or full return from an issued sale.
+            </p>
+        </div>
+
+        <a
+            href="{% url 'sales:sale_detail' sale.pk %}"
+            class="btn btn-outline-secondary"
+        >
+            Back to Sale
+        </a>
+
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="card mb-4 shadow-sm">
+
+        <div class="card-header">
+            Sale Information
+        </div>
+
+        <div class="card-body">
+
+            <div class="row">
+
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">
+                        Sale Number
+                    </label>
+
+                    <div>
+                        {{ sale.number }}
+                    </div>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">
+                        Customer
+                    </label>
+
+                    <div>
+                        {{ sale.customer }}
+                    </div>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">
+                        Sale Date
+                    </label>
+
+                    <div>
+                        {{ sale.date }}
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <form method="post">
+
+        {% csrf_token %}
+
+        <div class="card mb-4 shadow-sm">
+
+            <div class="card-header">
+                Credit Note Information
+            </div>
+
+            <div class="card-body">
+
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                        {{ form.non_field_errors }}
+                    </div>
+                {% endif %}
+
+                <div class="mb-3">
+
+                    <label
+                        for="{{ form.reason.id_for_label }}"
+                        class="form-label"
+                    >
+                        Reason
+                    </label>
+
+                    {{ form.reason }}
+
+                    {% if form.reason.errors %}
+                        <div class="text-danger mt-1">
+                            {{ form.reason.errors }}
+                        </div>
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="card shadow-sm">
+
+            <div class="card-header">
+                Return Items
+            </div>
+
+            <div class="card-body p-0">
+
+                <table class="table table-hover table-striped mb-0">
+
+                    <thead>
+
+                        <tr>
+
+                            <th>
+                                Product
+                            </th>
+
+                            <th class="text-end">
+                                Sold Qty
+                            </th>
+
+                            <th class="text-end">
+                                Issued Returns
+                            </th>
+
+                            <th class="text-end">
+                                Draft Returns
+                            </th>
+
+                            <th class="text-end">
+                                Available
+                            </th>
+
+                            <th class="text-end">
+                                Unit Price
+                            </th>
+
+                            <th style="width: 180px;">
+                                Return Qty
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        {% for row in sale_items %}
+
+                        <tr>
+
+                            <td>
+                                {{ row.item.product.name|default:row.item.description }}
+                            </td>
+
+                            <td class="text-end">
+                                {{ row.item.quantity }}
+                            </td>
+
+                            <td class="text-end">
+                                {{ row.item.returned_quantity }}
+                            </td>
+
+                            <td class="text-end">
+                                {{ row.item.pending_credit_note_quantity }}
+                            </td>
+
+                            <td class="text-end">
+
+                                <span class="fw-bold text-primary">
+                                    {{ row.item.available_to_return }}
+                                </span>
+
+                            </td>
+
+                            <td class="text-end">
+                                {{ row.item.unit_price }}
+                            </td>
+
+                            <td>
+
+                                {% if row.item.product and row.item.available_to_return > 0 %}
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0.01"
+                                        max="{{ row.item.available_to_return|unlocalize }}"
+                                        name="qty_{{ row.item.pk }}"
+                                        class="form-control"
+                                        placeholder="0"
+                                        value="{{ row.quantity|unlocalize }}"
+                                    >
+                                {% elif not row.item.product %}
+                                    <span class="text-muted">
+                                        Product required
+                                    </span>
+                                {% else %}
+                                    <span class="text-muted">
+                                        Fully returned
+                                    </span>
+                                {% endif %}
+
+                            </td>
+
+                        </tr>
+
+                        {% empty %}
+
+                        <tr>
+
+                            <td
+                                colspan="7"
+                                class="text-center text-muted py-4"
+                            >
+                                No items available.
+                            </td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+        <div class="mt-4 d-flex justify-content-end gap-2">
+
+            <a
+                href="{% url 'sales:sale_detail' sale.pk %}"
+                class="btn btn-secondary"
+            >
+                Cancel
+            </a>
+
+            <button
+                type="submit"
+                class="btn btn-primary"
+            >
+                Save Draft
+            </button>
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

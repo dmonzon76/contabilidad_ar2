@@ -1,12 +1,12 @@
 from decimal import Decimal
 
 from django.db import models
+from django.db.models import Sum
 
 from fiscal.models.tax import Tax
 from products.models import Product
 
 from .sale import Sale
-
 
 class SaleItem(models.Model):
     sale = models.ForeignKey(
@@ -84,7 +84,8 @@ class SaleItem(models.Model):
 
         super().save(*args, **kwargs)
 
-        if self.sale_id:
+        sale_id = getattr(self, "sale_id", None)
+        if sale_id:
             self.sale.recalc_totals()
 
     @property
@@ -94,3 +95,30 @@ class SaleItem(models.Model):
             return Decimal("0.00")
 
         return self.subtotal * (self.tax.rate / Decimal("100"))
+
+    @property
+    def returned_quantity(self):
+        total = self.credit_note_items.filter(
+            credit_note__status="ISSUED",
+        ).aggregate(
+            total=Sum("quantity"),
+        )["total"]
+        return total or Decimal("0.00")
+
+    @property
+    def pending_credit_note_quantity(self):
+        total = self.credit_note_items.filter(
+            credit_note__status="DRAFT",
+        ).aggregate(
+            total=Sum("quantity"),
+        )["total"]
+        return total or Decimal("0.00")
+
+    @property
+    def available_to_return(self):
+        available = (
+            self.quantity
+            - self.returned_quantity
+            - self.pending_credit_note_quantity
+        )
+        return max(available, Decimal("0.00"))

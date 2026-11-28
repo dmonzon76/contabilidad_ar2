@@ -68,13 +68,6 @@ class CreditNote(models.Model):
     class Meta:
         ordering = ["-date", "-id"]
 
-        constraints = [
-            models.UniqueConstraint(
-                fields=["sale"],
-                name="unique_credit_note_per_sale",
-            )
-        ]
-
     def __str__(self):
         return f"CN {self.number} - Sale {self.sale.number}"
 

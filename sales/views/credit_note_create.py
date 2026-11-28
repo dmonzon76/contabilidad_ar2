@@ -1,0 +1,149 @@
+from decimal import Decimal
+
+from django import forms
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views import View
+
+from sales.forms.credit_note import CreditNoteForm
+from sales.models import (
+    CreditNote,
+    CreditNoteItem,
+    Sale,
+)
+
+
+class CreditNoteCreateView(View):
+    template_name = "credit_notes/create.html"
+    quantity_field = forms.DecimalField(
+        max_digits=18,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        required=False,
+    )
+
+    def get_sale(self, request, sale_id):
+        return get_object_or_404(
+            Sale,
+            pk=sale_id,
+            company_id=request.session.get("active_company_id"),
+        )
+
+    def render_form(self, request, sale, form):
+        sale_items = [
+            {
+                "item": item,
+                "quantity": request.POST.get(f"qty_{item.pk}", ""),
+            }
+            for item in sale.items.select_related("product")
+        ]
+        return render(
+            request,
+            self.template_name,
+            {
+                "sale": sale,
+                "form": form,
+                "sale_items": sale_items,
+            },
+        )
+
+    def get(
+        self,
+        request,
+        sale_id,
+    ):
+        sale = self.get_sale(request, sale_id)
+        return self.render_form(request, sale, CreditNoteForm())
+
+    def post(
+        self,
+        request,
+        sale_id,
+    ):
+        sale = self.get_sale(request, sale_id)
+        form = CreditNoteForm(request.POST)
+
+        if not form.is_valid():
+            return self.render_form(request, sale, form)
+
+        sale_items = list(sale.items.select_related("product"))
+        requested_items = []
+
+        for sale_item in sale_items:
+            raw_quantity = request.POST.get(f"qty_{sale_item.pk}", "")
+            try:
+                quantity = self.quantity_field.clean(raw_quantity)
+            except ValidationError as error:
+                form.add_error(
+                    None,
+                    f"{sale_item.description}: {error.messages[0]}",
+                )
+                continue
+
+            if quantity is None:
+                continue
+
+            if sale_item.product_id is None:
+                form.add_error(
+                    None,
+                    f"{sale_item.description} has no product linked.",
+                )
+                continue
+
+            if quantity > sale_item.available_to_return:
+                form.add_error(
+                    None,
+                    f"{sale_item.description}: only "
+                    f"{sale_item.available_to_return} can be returned.",
+                )
+                continue
+
+            requested_items.append((sale_item, quantity))
+
+        if not requested_items and not form.non_field_errors():
+            form.add_error(None, "Select at least one item to return.")
+
+        if form.errors:
+            return self.render_form(request, sale, form)
+
+        total = sum(
+            (
+                quantity * sale_item.unit_price
+                for sale_item, quantity in requested_items
+            ),
+            Decimal("0.00"),
+        )
+
+        try:
+            with transaction.atomic():
+                credit_note = CreditNote.objects.create(
+                    company=sale.company,
+                    sale=sale,
+                    customer=sale.customer,
+                    reason=form.cleaned_data["reason"],
+                    total_amount=total,
+                )
+
+                for sale_item, quantity in requested_items:
+                    CreditNoteItem.objects.create(
+                        credit_note=credit_note,
+                        sale_item=sale_item,
+                        product=sale_item.product,
+                        quantity=quantity,
+                        unit_price=sale_item.unit_price,
+                    )
+        except ValidationError as error:
+            form.add_error(None, error)
+            return self.render_form(request, sale, form)
+
+        messages.success(
+            request,
+            "Credit Note created.",
+        )
+
+        return redirect(
+            "sales:sale_detail",
+            pk=sale.pk,
+        )

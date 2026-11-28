@@ -564,28 +564,76 @@ class AccountingService:
 
     @staticmethod
     @transaction.atomic
-    def reverse_entry(entry):
+    def reverse_entry(
+        entry,
+        *,
+        factor=Decimal("1"),
+        source_key=None,
+    ):
         """
-        Genera el reverso exacto de un asiento contable.
+        Genera el reverso total o parcial de un asiento contable.
         """
+        factor = Decimal(factor)
+        if factor <= 0 or factor > 1:
+            raise ValidationError("Reverse factor must be greater than 0 and at most 1.")
+
+        if source_key:
+            existing = JournalEntry.objects.filter(source_key=source_key).first()
+            if existing:
+                return existing
+
         company = entry.company
         today = timezone.now().date()
         period = AccountingService.get_period(company, today)
 
-        reverse = JournalEntry.objects.create(
-            company=company,
-            period=period,
-            date=today,
-            description=f"Reverso de asiento #{entry.id}",
-            created_by=entry.created_by,
-        )
+        create_kwargs = {
+            "company": company,
+            "period": period,
+            "date": today,
+            "description": f"Reverso de asiento #{entry.id}",
+            "created_by": entry.created_by,
+        }
+        if source_key:
+            create_kwargs["source_key"] = source_key
 
-        for line in entry.lines.all():
+        reverse = JournalEntry.objects.create(**create_kwargs)
+
+        lines = list(entry.lines.all())
+
+        def scale_amounts(field_name):
+            amounts = [
+                getattr(line, field_name) * factor
+                for line in lines
+            ]
+            rounded_amounts = [
+                amount.quantize(Decimal("0.01"))
+                for amount in amounts
+            ]
+            target_total = sum(amounts, Decimal("0")).quantize(Decimal("0.01"))
+            rounding_difference = target_total - sum(
+                rounded_amounts,
+                Decimal("0"),
+            )
+            if rounding_difference and rounded_amounts:
+                largest_amount_index = max(
+                    range(len(amounts)),
+                    key=amounts.__getitem__,
+                )
+                rounded_amounts[largest_amount_index] += rounding_difference
+            return rounded_amounts
+
+        debits = scale_amounts("debit")
+        credits = scale_amounts("credit")
+
+        for line, debit, credit in zip(lines, debits, credits):
+            if debit == 0 and credit == 0:
+                continue
+
             JournalEntryLine.objects.create(
                 entry=reverse,
                 account=line.account,
-                debit=line.credit,
-                credit=line.debit,
+                debit=credit,
+                credit=debit,
                 description=f"Reverso de línea {line.id}",
             )
 
