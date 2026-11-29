@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from core.utils.company_access import user_has_access
 from customers.models import Customer
+from sales.models import CreditNote
 from sales.models.sale import Sale
 
 
@@ -40,12 +41,16 @@ def sales_dashboard(request):
         status="ISSUED",
     )
 
+    credit_notes = CreditNote.objects.filter(
+        company=company,
+    )
+
     context = {
         "company": company,
         # KPI
         "draft_sales_count": draft_sales.count(),
         "issued_sales_count": issued_sales.count(),
-        "credit_notes_count": 0,  # Placeholder
+        "credit_notes_count": credit_notes.count(),
         "sales_count": sales.count(),
         "sales_total": sales.aggregate(total=Sum("total_amount"))["total"] or 0,
         "current_month_total": current_month_sales.aggregate(total=Sum("total_amount"))["total"] or 0,

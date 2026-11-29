@@ -6,22 +6,15 @@ from django.urls import reverse_lazy
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DetailView, ListView
 
-from accounting.models import (
-    AccountMovement,
-    JournalEntry,
-)
+from accounting.models import AccountMovement, JournalEntry
 from accounting.services import AccountingService
-from accounting.utils.period_validation import (
-    NoOpenPeriodError,
-    get_open_period_for_date,
-)
-from inventory.integration import (
-    update_inventory_from_sale,
-    validate_inventory_before_issue,
-)
+from accounting.utils.period_validation import NoOpenPeriodError, get_open_period_for_date
+from inventory.integration import update_inventory_from_sale, validate_inventory_before_issue
 from inventory.models import InventoryMovement
 from sales.forms.sale import SaleForm
 from sales.forms.sale_item import SaleItemForm
+from sales.models import CreditNote
+from sales.models.credit_note import CreditNote
 from sales.models.sale import Sale
 from sales.models.sale_item import SaleItem
 
@@ -79,6 +72,9 @@ class SaleWorkspaceView(DetailView):
         context["inventory_movements_count"] = context["inventory_movements"].count()
 
         context["customer_movements_count"] = context["customer_movements"].count()
+        context["credit_notes"] = CreditNote.objects.filter(
+            sale=sale,
+        ).order_by("-id")
 
         return context
 
