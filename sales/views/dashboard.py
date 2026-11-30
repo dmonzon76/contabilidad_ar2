@@ -25,6 +25,10 @@ def sales_dashboard(request):
         company=company,
     )
 
+    credit_notes = CreditNote.objects.filter(
+        company=company,
+    )
+
     current_month = timezone.localdate().replace(
         day=1,
     )
@@ -41,26 +45,76 @@ def sales_dashboard(request):
         status="ISSUED",
     )
 
-    credit_notes = CreditNote.objects.filter(
-        company=company,
+    draft_credit_notes = credit_notes.filter(
+        status="DRAFT",
     )
+
+    issued_credit_notes = credit_notes.filter(
+        status="ISSUED",
+    )
+
+    recent_sales = sales.select_related(
+        "customer",
+    ).order_by(
+        "-id"
+    )[:5]
+
+    recent_credit_notes = credit_notes.select_related(
+        "customer",
+    ).order_by(
+        "-id"
+    )[:5]
 
     context = {
         "company": company,
-        # KPI
-        "draft_sales_count": draft_sales.count(),
-        "issued_sales_count": issued_sales.count(),
+
+        "sales_total":
+            sales.aggregate(
+                total=Sum("total_amount")
+            )["total"] or 0,
+
+        "current_month_total":
+            current_month_sales.aggregate(
+                total=Sum("total_amount")
+            )["total"] or 0,
+
+        "sales_count":
+            sales.count(),
+
+        "draft_sales_count":
+            draft_sales.count(),
+
+        "issued_sales_count":
+            issued_sales.count(),
+
+        "credit_notes_count":
+            credit_notes.count(),
+
+        "draft_credit_notes_count":
+            draft_credit_notes.count(),
+
+        "issued_credit_notes_count":
+            issued_credit_notes.count(),
+
+        "customers_count":
+            Customer.objects.filter(
+                company=company,
+            ).count(),
+
+        "recent_sales":
+            recent_sales,
+
         "credit_notes_count": credit_notes.count(),
-        "sales_count": sales.count(),
-        "sales_total": sales.aggregate(total=Sum("total_amount"))["total"] or 0,
-        "current_month_total": current_month_sales.aggregate(total=Sum("total_amount"))["total"] or 0,
-        "customers_count": Customer.objects.filter(
-            company=company,
-        ).count(),
-        # Recent Activity
-        "recent_sales": sales.select_related(
-            "customer",
-        )[:10],
+
+        "draft_credit_notes_count":
+        draft_credit_notes.count(),
+
+        "issued_credit_notes_count":
+        issued_credit_notes.count(),
+
+        "recent_credit_notes":
+        recent_credit_notes,
+
     }
 
     return render(
