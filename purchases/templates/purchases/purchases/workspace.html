@@ -1,0 +1,472 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container-fluid mt-4">
+
+    <!-- PURCHASE HEADER -->
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header d-flex justify-content-between align-items-center">
+
+            <div>
+
+                <div class="text-muted small text-uppercase">
+                    Purchase Workspace
+                </div>
+
+                <h3 class="mb-0">
+                    Invoice: {{ purchase.invoice_number }}
+                </h3>
+
+            </div>
+
+            <div class="d-flex gap-2">
+
+                <a
+                    href="{% url 'purchases:purchase_edit' purchase.id %}"
+                    class="btn btn-warning btn-sm"
+                >
+                    Edit
+                </a>
+
+                <a
+                    href="{% url 'purchases:purchase_delete' purchase.id %}"
+                    class="btn btn-danger btn-sm"
+                    onclick="return confirm('Are you sure you want to delete this purchase? This will revert inventory and accounting movements.')"
+                >
+                    Delete
+                </a>
+
+            </div>
+            <div class="col-md-4">
+
+            <strong>Purchase Type</strong>
+            <br>
+            {{ purchase.get_purchase_type_display }}
+
+        </div>
+
+        <div class="col-md-4">
+
+            <strong>Settlement Type</strong>
+            <br>
+            {{ purchase.get_settlement_type_display }}exit()
+
+        </div>
+        </div>
+
+        <div class="card-body">
+
+            <div class="row">
+
+                <div class="col-md-4">
+
+                    <strong>Supplier</strong>
+                    <br>
+                    {{ purchase.supplier.name }}
+
+                </div>
+
+                <div class="col-md-4">
+
+                    <strong>Date</strong>
+                    <br>
+                    {{ purchase.date }}
+
+                </div>
+
+                <div class="col-md-4">
+
+                    <strong>Total Amount</strong>
+                    <br>
+                    ${{ purchase.total_amount }}
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- PURCHASE LINES -->
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>Purchase Lines</strong>
+        </div>
+
+        <div class="card-body p-0">
+
+            <table class="table table-hover mb-0">
+
+                <thead>
+
+                    <tr>
+                        <th>Product</th>
+                        <th>Description</th>
+                        <th class="text-end">Quantity</th>
+                        <th class="text-end">Unit Price</th>
+                        <th class="text-end">Subtotal</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    {% for line in purchase.lines.all %}
+
+                    <tr>
+
+                        <td>
+                            {{ line.product.name|default:"-" }}
+                        </td>
+
+                        <td>
+                            {{ line.description }}
+                        </td>
+
+                        <td class="text-end">
+                            {{ line.quantity }}
+                        </td>
+
+                        <td class="text-end">
+                            ${{ line.unit_price }}
+                        </td>
+
+                        <td class="text-end">
+                            ${{ line.subtotal }}
+                        </td>
+
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+
+                        <td colspan="5" class="text-center text-muted">
+                            No items registered.
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+    <!-- TOTALS -->
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>Totals</strong>
+        </div>
+
+        <div class="card-body">
+
+            <div class="row">
+
+                <div class="col-md-4">
+
+                    <strong>Net Amount</strong>
+                    <br>
+                    ${{ purchase.net_amount }}
+
+                </div>
+
+                <div class="col-md-4">
+
+                    <strong>VAT Amount</strong>
+                    <br>
+                    ${{ purchase.tax_amount }}
+
+                </div>
+
+                <div class="col-md-4">
+
+                    <strong>Total Amount</strong>
+                    <br>
+                    ${{ purchase.total_amount }}
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- RELATED DOCUMENTS -->
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>Related Documents</strong>
+        </div>
+
+        <div class="card-body">
+
+            <div class="row">
+
+                <div class="col-md-4">
+
+                    <div class="card border-success">
+
+                        <div class="card-body text-center">
+
+                            <h6>Inventory Movements</h6>
+
+                            <span class="badge bg-success">
+                                {{ purchase.inventory_movements.count }}
+                            </span>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="col-md-4">
+
+                    <div class="card border-primary">
+
+                        <div class="card-body text-center">
+
+                            <h6>Accounting Entries</h6>
+
+                            <span class="badge bg-primary">
+                                {{ purchase.journal_entries.count }}
+                            </span>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="col-md-4">
+
+                    <div class="card border-info">
+
+                        <div class="card-body text-center">
+
+                            <h6>Supplier Ledger</h6>
+
+                            <span class="badge bg-info">
+                                {{ purchase.accountmovement_set.count }}
+                            </span>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- INVENTORY MOVEMENTS -->
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>Inventory Movements</strong>
+        </div>
+
+        <div class="card-body p-0">
+
+            <table class="table table-striped mb-0">
+
+                <thead>
+
+                    <tr>
+                        <th>Product</th>
+                        <th>Location</th>
+                        <th class="text-end">Quantity</th>
+                        <th>Type</th>
+                        <th>Date</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    {% for mv in purchase.inventory_movements.all %}
+
+                    <tr>
+
+                        <td>{{ mv.item.product.name }}</td>
+                        <td>{{ mv.item.location.name }}</td>
+                        <td class="text-end">{{ mv.quantity }}</td>
+                        <td>{{ mv.movement_type }}</td>
+                        <td>{{ mv.date }}</td>
+
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+
+                        <td colspan="5" class="text-center text-muted">
+                            No inventory movements.
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+    <!-- ACCOUNTING ENTRY -->
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>Accounting Entry</strong>
+        </div>
+
+        <div class="card-body">
+
+            {% if purchase.journal_entries.all %}
+
+            <table class="table table-striped">
+
+                <thead>
+
+                    <tr>
+                        <th>Account</th>
+                        <th class="text-end">Debit</th>
+                        <th class="text-end">Credit</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    {% for entry in purchase.journal_entries.all %}
+                        {% for line in entry.lines.all %}
+
+                        <tr>
+
+                            <td>{{ line.account.name }}</td>
+                            <td class="text-end">${{ line.debit }}</td>
+                            <td class="text-end">${{ line.credit }}</td>
+
+                        </tr>
+
+                        {% endfor %}
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+            {% else %}
+
+                <p class="text-muted mb-0">
+                    No accounting entries found.
+                </p>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+    <!-- SUPPLIER LEDGER -->
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>Supplier Account Movements</strong>
+        </div>
+
+        <div class="card-body">
+
+            {% if purchase.accountmovement_set.all %}
+
+            <table class="table table-striped">
+
+                <thead>
+
+                    <tr>
+                        <th>Description</th>
+                        <th class="text-end">Amount</th>
+                        <th>Type</th>
+                        <th>Date</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    {% for mv in purchase.accountmovement_set.all %}
+
+                    <tr>
+
+                        <td>{{ mv.description }}</td>
+                        <td class="text-end">${{ mv.amount }}</td>
+                        <td>{{ mv.movement_type }}</td>
+                        <td>{{ mv.date }}</td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+            {% else %}
+
+                <p class="text-muted mb-0">
+                    No supplier account movements.
+                </p>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+    <!-- ACTIONS -->
+
+    <div class="mt-4">
+
+        <a
+            href="{% url 'purchases:purchase_edit' purchase.id %}"
+            class="btn btn-warning"
+        >
+            Edit Purchase
+        </a>
+
+        <a
+            href="{% url 'purchases:purchase_list' %}"
+            class="btn btn-secondary"
+        >
+            Back
+        </a>
+
+    </div>
+
+</div>
+
+{% endblock %}

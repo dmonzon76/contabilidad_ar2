@@ -1,4 +1,5 @@
 from decimal import Decimal
+from typing import Type, cast
 
 from django import forms
 from django.forms import inlineformset_factory
@@ -31,11 +32,19 @@ class PurchaseForm(forms.ModelForm):
 
     class Meta:
         model = Purchase
-        fields = ["supplier", "date", "invoice_number"]
+        fields = [
+            "supplier",
+            "date",
+            "invoice_number",
+            "purchase_type",
+            "settlement_type",
+        ]
         labels = {
             "supplier": "Proveedor",
             "date": "Fecha de Comprobante",
             "invoice_number": "Número de Factura / Comprobante",
+            "purchase_type": "Tipo de Compra",
+            "settlement_type": "Tipo de Liquidación",
         }
         widgets = {
             "supplier": forms.Select(attrs={"class": "form-select"}),
@@ -46,6 +55,8 @@ class PurchaseForm(forms.ModelForm):
                     "placeholder": "0001-00000001",
                 }
             ),
+            "purchase_type": forms.Select(attrs={"class": "form-select"}),
+            "settlement_type": forms.Select(attrs={"class": "form-select"}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -121,10 +132,11 @@ class PurchaseLineForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
         self.fields["tax"].queryset = Tax.objects.filter(enabled=True)
+        expense_account_field = cast(forms.ModelChoiceField, self.fields["expense_account"])
         if company is not None:
-            self.fields["expense_account"].queryset = Account.objects.filter(company=company, is_active=True)
+            expense_account_field.queryset = Account.objects.filter(company=company, is_active=True)
         elif company_id is not None:
-            self.fields["expense_account"].queryset = Account.objects.filter(company_id=company_id, is_active=True)
+            expense_account_field.queryset = Account.objects.filter(company_id=company_id, is_active=True)
 
 
 class PurchasePerceptionForm(forms.ModelForm):

@@ -41,9 +41,9 @@ class PurchaseListView(ListView):
 # ============================================================
 
 
-class PurchaseDetailView(DetailView):
+class PurchaseWorkspaceView(DetailView):
     model = Purchase
-    template_name = "purchases/purchases/detail.html"
+    template_name = "purchases/purchases/workspace.html"
     context_object_name = "purchase"
 
     def get_queryset(self):
@@ -258,7 +258,7 @@ class PurchaseUpdateView(UpdateView):
         return self.render_to_response(self.get_context_data(form=form, **self._get_formsets(purchase)))
 
     def get_success_url(self):
-        return reverse_lazy("purchases:purchase_detail", kwargs={"pk": self.object.pk})
+        return reverse_lazy("purchases:purchase_workspace", kwargs={"pk": self.object.pk})
 
 
 # ============================================================

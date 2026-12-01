@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Purchases Center{% endblock %}
+
+{% block content %}
+<section class="dashboard-container" aria-labelledby="purchases-dashboard-title">
+    <!-- HEADER -->
+    <header class="dashboard-header">
+        <div>
+            <p class="text-uppercase text-muted small fw-semibold mb-2">
+                Purchasing workspace
+            </p>
+            <h1 id="purchases-dashboard-title" class="app-title mb-2">
+                Purchases Center
+            </h1>
+            <p class="app-subtitle mb-0">
+                Manage purchases, suppliers, taxes and integrations.
+            </p>
+        </div>
+
+        <a href="{% url 'purchases:purchase_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle me-2"></i>
+            New Purchase
+        </a>
+
+
+
+        <div class="row">
+
+    <div class="col-md-2">
+
+        <strong>Supplier</strong>
+        <br>
+        {{ purchase.supplier.name }}
+
+    </div>
+
+    <div class="col-md-2">
+
+        <strong>Date</strong>
+        <br>
+        {{ purchase.date }}
+
+    </div>
+
+    <div class="col-md-2">
+
+        <strong>Total Amount</strong>
+        <br>
+        ${{ purchase.total_amount }}
+
+    </div>
+
+    <div class="col-md-3">
+
+        <strong>Purchase Type</strong>
+        <br>
+        {{ purchase.get_purchase_type_display }}
+
+    </div>
+
+    <div class="col-md-3">
+
+        <strong>Settlement Type</strong>
+        <br>
+        {{ purchase.get_settlement_type_display }}
+
+    </div>
+
+</div>
+    </header>
+
+    <!-- KPI ROW -->
+    <section class="kpi-row">
+        <article class="kpi-card">
+            <div class="kpi-icon">
+                <i class="bi bi-cart-check kpi-svg"></i>
+            </div>
+            <div class="kpi-label">Purchases</div>
+            <div class="kpi-value">{{ purchases_count|default:0 }}</div>
+            <div class="kpi-footer">Registered purchases</div>
+        </article>
+
+        <article class="kpi-card">
+            <div class="kpi-icon">
+                <i class="bi bi-truck kpi-svg"></i>
+            </div>
+            <div class="kpi-label">Suppliers</div>
+            <div class="kpi-value">{{ suppliers_count|default:0 }}</div>
+            <div class="kpi-footer">Active suppliers</div>
+        </article>
+
+        <article class="kpi-card">
+            <div class="kpi-icon">
+                <i class="bi bi-receipt kpi-svg"></i>
+            </div>
+            <div class="kpi-label">Fiscal Processing</div>
+            <div class="kpi-value">✓</div>
+            <div class="kpi-footer">VAT, perceptions and retentions</div>
+        </article>
+
+        <article class="kpi-card">
+            <div class="kpi-icon">
+                <i class="bi bi-diagram-3 kpi-svg"></i>
+            </div>
+            <div class="kpi-label">Integrations</div>
+            <div class="kpi-value">3</div>
+            <div class="kpi-footer">Inventory, Accounting, Current Account</div>
+        </article>
+    </section>
+
+    <!-- MAIN ROW -->
+    <section class="charts-row">
+        <!-- OPERATIONS -->
+        <article class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <p class="text-uppercase text-muted small fw-semibold mb-1">
+                        Operations
+                    </p>
+                    <h2 class="chart-title mb-0">Purchase Processing</h2>
+                </div>
+                <i class="bi bi-lightning-charge fs-4 text-warning"></i>
+            </div>
+
+            <div class="d-grid gap-2 mt-3">
+                <a href="{% url 'purchases:purchase_create' %}" class="btn btn-primary">
+                    <i class="bi bi-plus-circle me-2"></i>
+                    New Purchase
+                </a>
+                <a href="{% url 'purchases:purchase_list' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-list-ul me-2"></i>
+                    Purchase List
+                </a>
+                <a href="{% url 'purchases:purchase_recalculate' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-repeat me-2"></i>
+                    Recalculate Purchases
+                </a>
+            </div>
+        </article>
+
+        <!-- SUPPLIERS -->
+        <article class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <p class="text-uppercase text-muted small fw-semibold mb-1">
+                        Suppliers
+                    </p>
+                    <h2 class="chart-title mb-0">Supplier Management</h2>
+                </div>
+                <i class="bi bi-truck fs-4 text-primary"></i>
+            </div>
+
+            <div class="list-group list-group-flush mt-3">
+                <a href="{% url 'purchases:supplier_list' %}" class="list-group-item list-group-item-action">
+                    <i class="bi bi-people me-2 text-primary"></i>
+                    Supplier List
+                </a>
+                <a href="{% url 'purchases:supplier_create' %}" class="list-group-item list-group-item-action">
+                    <i class="bi bi-person-plus me-2 text-primary"></i>
+                    New Supplier
+                </a>
+                <div class="list-group-item px-0">
+                    <i class="bi bi-receipt me-2 text-primary"></i>
+                    Supplier Tax Profiles
+                </div>
+            </div>
+        </article>
+    </section>
+
+    <!-- SECOND ROW -->
+    <section class="tables-row">
+        <!-- TAXES -->
+        <article class="table-card">
+            <div class="table-header">
+                <div class="table-title">Tax Processing</div>
+            </div>
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item">VAT Calculation</li>
+                <li class="list-group-item">Perceptions</li>
+                <li class="list-group-item">Retentions</li>
+                <li class="list-group-item">Supplier Tax Validation</li>
+            </ul>
+        </article>
+
+        <!-- INTEGRATIONS -->
+        <article class="table-card">
+            <div class="table-header">
+                <div class="table-title">Automatic Integrations</div>
+            </div>
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item">Inventory Movements</li>
+                <li class="list-group-item">Accounting Entries</li>
+                <li class="list-group-item">Supplier Current Account</li>
+            </ul>
+        </article>
+
+        <!-- REPORTS -->
+        <article class="table-card">
+            <div class="table-header">
+                <div class="table-title">Reports</div>
+            </div>
+            <ul class="list-group list-group-flush"></ul>
+        </article>
+    </section>
+</section>
+{% endblock %}

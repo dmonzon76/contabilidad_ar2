@@ -21,6 +21,42 @@ class Purchase(models.Model):
     date = models.DateField()
     invoice_number = models.CharField(max_length=50)
 
+
+    PURCHASE_TYPE_EXPENSE = "EXPENSE"
+    PURCHASE_TYPE_MERCHANDISE = "MERCHANDISE"
+    PURCHASE_TYPE_RAW_MATERIAL = "RAW_MATERIAL"
+    PURCHASE_TYPE_SERVICE = "SERVICE"
+
+    PURCHASE_TYPE_CHOICES = (
+        (PURCHASE_TYPE_EXPENSE, "Office Expense"),
+        (PURCHASE_TYPE_MERCHANDISE, "Merchandise"),
+        (PURCHASE_TYPE_RAW_MATERIAL, "Raw Material"),
+        (PURCHASE_TYPE_SERVICE, "Service"),
+    )
+
+    SETTLEMENT_CASH = "CASH"
+    SETTLEMENT_ACCOUNT = "ACCOUNT"
+
+    SETTLEMENT_TYPE_CHOICES = (
+        (SETTLEMENT_CASH, "Cash Payment"),
+        (SETTLEMENT_ACCOUNT, "Supplier Account"),
+    )
+
+    purchase_type = models.CharField(
+        max_length=20,
+        choices=PURCHASE_TYPE_CHOICES,
+        default=PURCHASE_TYPE_EXPENSE,
+    )
+
+    settlement_type = models.CharField(
+        max_length=10,
+        choices=SETTLEMENT_TYPE_CHOICES,
+        default=SETTLEMENT_ACCOUNT,
+    )
+
+
+
+
     # Totales
     net_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
     tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))

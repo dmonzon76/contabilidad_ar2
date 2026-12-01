@@ -30,7 +30,7 @@
                 <td>{{ p.invoice_number }}</td>
                 <td>{{ p.total_amount }}</td>
                 <td>
-                    <a href="{% url 'purchases:purchase_detail' p.id %}">View</a> |
+                    <a href="{% url 'purchases:purchase_workspace' p.id %}">View</a> |
                     <a href="{% url 'purchases:purchase_edit' p.id %}">Edit</a>
                 </td>
             </tr>

@@ -4,7 +4,7 @@ from purchases.views.dashboard import purchases_dashboard
 from purchases.views.purchase import (
     PurchaseCreateView,
     PurchaseDeleteView,
-    PurchaseDetailView,
+    PurchaseWorkspaceView,
     PurchaseListView,
     PurchaseUpdateView,
     purchase_recalculate,
@@ -23,7 +23,7 @@ urlpatterns = [
     path("dashboard/", purchases_dashboard, name="dashboard"),
     # Purchases
     path("", PurchaseListView.as_view(), name="purchase_list"),
-    path("<int:pk>/", PurchaseDetailView.as_view(), name="purchase_detail"),
+    path("<int:pk>/", PurchaseWorkspaceView.as_view(), name="purchase_workspace"),
     path("new/", PurchaseCreateView.as_view(), name="purchase_create"),
     path("<int:pk>/edit/", PurchaseUpdateView.as_view(), name="purchase_edit"),
     path("<int:pk>/delete/", PurchaseDeleteView.as_view(), name="purchase_delete"),
