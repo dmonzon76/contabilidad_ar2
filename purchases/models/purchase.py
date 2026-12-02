@@ -73,6 +73,21 @@ class Purchase(models.Model):
     def __str__(self):
         return f"{self.invoice_number} - {self.supplier.name}"
 
+    @property
+    def generates_inventory(self):
+        return self.purchase_type in (
+            self.PURCHASE_TYPE_MERCHANDISE,
+            self.PURCHASE_TYPE_RAW_MATERIAL,
+        )
+
+    @property
+    def generates_supplier_ledger(self):
+        return self.settlement_type == self.SETTLEMENT_ACCOUNT
+
+    @property
+    def generates_accounting(self):
+        return True
+
     def calculate_totals(self):
         money = Decimal("0.01")
 
@@ -160,7 +175,12 @@ class PurchaseLine(models.Model):
             return Decimal("0.00")
         return (self.subtotal * (self.tax.rate / Decimal("100"))).quantize(Decimal("0.01"))
 
-
+    @property
+    def requires_expense_account(self):
+        return self.purchase.purchase_type in (
+            Purchase.PURCHASE_TYPE_EXPENSE,
+            Purchase.PURCHASE_TYPE_SERVICE,
+        )
 class PurchaseTax(models.Model):
     purchase = models.ForeignKey(
         Purchase,
@@ -242,10 +262,16 @@ class PurchasePerception(models.Model):
     )
 
     def __str__(self):
+        perception = dict(self.PERCEPTION_CHOICES).get(
+            self.perception_type, self.perception_type
+        )
         if self.jurisdiction:
-            return f"{self.get_perception_type_display()} {self.get_jurisdiction_display()}"
+            jurisdiction = dict(self.JURISDICTION_CHOICES).get(
+                self.jurisdiction, self.jurisdiction
+            )
+            return f"{perception} {jurisdiction}"
 
-        return self.get_perception_type_display()
+        return perception
 
 
 class PurchaseRetention(models.Model):

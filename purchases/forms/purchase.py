@@ -124,6 +124,15 @@ class PurchaseLineForm(forms.ModelForm):
             ),
             "tax": TaxSelect(attrs={"class": "form-select"}),
             "expense_account": forms.Select(attrs={"class": "form-select"}),
+            
+            "MERCHANDISE_INVENTORY": [
+                "1.1.11",
+                "MERCHANDISE_INVENTORY",
+            ],
+            "RAW_MATERIALS": [
+                "1.1.12",
+                "RAW_MATERIALS",
+            ],
         }
 
     def __init__(self, *args, **kwargs):

@@ -60,6 +60,10 @@ class AccountingService:
             "1.1.11",
             "MERCHANDISE_INVENTORY",
         ],
+        "RAW_MATERIALS": [
+            "1.1.12",
+            "RAW_MATERIALS",
+        ],
         # ==========================================
         # LIABILITIES
         # ==========================================
@@ -401,14 +405,29 @@ class AccountingService:
         amounts_by_account = defaultdict(Decimal)
 
         for line in purchase.lines.all():
-            account = line.expense_account
+            if purchase.purchase_type == purchase.PURCHASE_TYPE_MERCHANDISE:
+                account = AccountingService.get_account(
+                    company,
+                    "INVENTORY",
+                    "account_inventory",
+                    "Merchandise Inventory",
+                )
+            elif purchase.purchase_type == purchase.PURCHASE_TYPE_RAW_MATERIAL:
+                account = AccountingService.get_account(
+                    company,
+                    "RAW_MATERIALS",
+                    None,
+                    "Raw Materials",
+                )
+            else:
+                account = line.expense_account
 
             if not account:
                 account = AccountingService.get_account(
                     company,
                     "EXPENSES",
                     "account_expenses",
-                    "Gastos",
+                    "Expenses",
                 )
 
             amounts_by_account[account] += line.subtotal
@@ -470,19 +489,30 @@ class AccountingService:
                 description=str(perception),
             )
 
-        # 4. HABER: Proveedores
-        account_suppliers = AccountingService.get_account(
-            company,
-            "SUPPLIERS",
-            "account_suppliers",
-            "Proveedores",
-        )
+        # 4. HABER: Proveedores o Caja
+        if purchase.generates_supplier_ledger:
+            account_credit = AccountingService.get_account(
+                company,
+                "SUPPLIERS",
+                "account_suppliers",
+                "Proveedores",
+            )
+            credit_description = f"Proveedor {purchase.supplier.name}"
+        else:
+            account_credit = AccountingService.get_account(
+                company,
+                "CASH",
+                "account_cash",
+                "Caja",
+            )
+            credit_description = "Pago al contado"
+
         JournalEntryLine.objects.create(
             entry=entry,
-            account=account_suppliers,
+            account=account_credit,
             debit=0,
             credit=purchase.total_amount,
-            description=f"Proveedor {purchase.supplier.name}",
+            description=credit_description,
         )
 
         # 5. HABER: Retenciones Practicadas
