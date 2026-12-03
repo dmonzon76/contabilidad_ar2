@@ -4,7 +4,11 @@ from django.urls import reverse_lazy
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 import inventory.integration
-from accounting.integration import delete_journal_entries_for_purchase, delete_supplier_cc_from_purchase
+from accounting.integration import (
+    create_supplier_cc_from_purchase,
+    delete_journal_entries_for_purchase,
+    delete_supplier_cc_from_purchase,
+)
 from accounting.models import JournalEntry
 from accounting.services import AccountingService
 
@@ -20,6 +24,7 @@ from purchases.forms.purchase import (
     PurchaseRetentionFormSet,
     PurchaseTaxFormSet,
 )
+from purchases.models import purchase
 from purchases.models.purchase import Purchase
 
 # ============================================================
@@ -169,7 +174,13 @@ class PurchaseCreateView(CreateView):
 
                 self.object = purchase
                 inventory.integration.update_inventory_from_purchase(purchase)
-                return redirect("purchases:purchase_list")
+
+                if purchase.generates_supplier_ledger:
+                    create_supplier_cc_from_purchase(purchase)
+
+                return redirect(
+                    reverse_lazy("purchases:purchase_workspace", kwargs={"pk": purchase.pk})
+                )
 
             invalid_sections = [formset_labels[name] for name, is_valid in formsets_valid.items() if not is_valid]
             form.add_error(

@@ -5,6 +5,7 @@ from django.db import models
 from accounting.models import Account
 from company.models import Company
 from fiscal.models import Tax
+from products.models import Product
 from suppliers.models import Supplier
 
 
@@ -150,10 +151,16 @@ class Purchase(models.Model):
                 "total_amount",
             ]
         )
-
-
 class PurchaseLine(models.Model):
     purchase = models.ForeignKey(Purchase, on_delete=models.CASCADE, related_name="lines")
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="purchase_lines",
+    )
+
     description = models.CharField(max_length=255)
     quantity = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("1.00"))
     unit_price = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
