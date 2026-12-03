@@ -17,6 +17,24 @@ PLAN_FULL = [
     ("1.1.7", "Advances to Suppliers", "1.1", "ASSET"),
     ("1.1.8", "Inventory", "1.1", "ASSET"),
     ("1.1.9", "Prepaid Expenses", "1.1", "ASSET"),
+    # Commercial Inventory
+    ("1.1.11", "Merchandise Inventory", "1.1", "ASSET"),
+    ("1.1.12", "Merchandise In Transit", "1.1", "ASSET"),
+    ("1.1.13", "Merchandise Purchase Advances", "1.1", "ASSET"),
+    # Manufacturing Inventory
+    ("1.1.21", "Raw Materials", "1.1", "ASSET"),
+    ("1.1.22", "Components", "1.1", "ASSET"),
+    ("1.1.23", "Packaging Materials", "1.1", "ASSET"),
+    ("1.1.24", "Indirect Materials", "1.1", "ASSET"),
+    ("1.1.25", "Materials In Transit", "1.1", "ASSET"),
+    ("1.1.26", "Material Purchase Advances", "1.1", "ASSET"),
+    # Production
+    ("1.1.31", "Work In Progress", "1.1", "ASSET"),
+    ("1.1.32", "Finished Goods Inventory", "1.1", "ASSET"),
+    # Adjustments
+    ("1.1.91", "Inventory Adjustments", "1.1", "ASSET"),
+    ("1.1.92", "Inventory Shrinkage", "1.1", "ASSET"),
+    ("1.1.93", "Inventory Obsolescence Reserve", "1.1", "ASSET"),
     ("1.2", "Non-current Assets", "1", "ASSET"),
     ("1.2.1", "Property, Plant & Equipment", "1.2", "ASSET"),
     ("1.2.2", "Intangible Assets", "1.2", "ASSET"),
@@ -51,10 +69,17 @@ PLAN_FULL = [
     ("4.3", "Non-operating Income", "4", "INCOME"),
     # --- COST OF SALES ---
     ("5", "Cost of Sales", None, "EXPENSE"),
-    ("5.1", "Cost of Goods Sold", "5", "EXPENSE"),
-    ("5.1.1", "COGS - Merchandise", "5.1", "EXPENSE"),
-    ("5.1.2", "COGS - Production", "5.1", "EXPENSE"),
-    ("5.2", "Inventory Adjustments", "5", "EXPENSE"),
+    ("5.1", "Commercial Costs", "5", "EXPENSE"),
+    ("5.1.01", "Cost Of Merchandise Sold", "5.1", "EXPENSE"),
+    ("5.2", "Manufacturing Costs", "5", "EXPENSE"),
+    ("5.2.01", "Raw Material Consumption", "5.2", "EXPENSE"),
+    ("5.2.02", "Components Consumption", "5.2", "EXPENSE"),
+    ("5.2.03", "Packaging Consumption", "5.2", "EXPENSE"),
+    ("5.2.04", "Indirect Materials Consumption", "5.2", "EXPENSE"),
+    ("5.2.05", "Direct Labor", "5.2", "EXPENSE"),
+    ("5.2.06", "Manufacturing Overhead", "5.2", "EXPENSE"),
+    ("5.2.07", "Cost Of Finished Goods Sold", "5.2", "EXPENSE"),
+    ("5.2.08", "Work In Progress Adjustments", "5.2", "EXPENSE"),
     # --- OPERATING EXPENSES ---
     ("6", "Operating Expenses", None, "EXPENSE"),
     ("6.1", "Administrative Expenses", "6", "EXPENSE"),
@@ -139,7 +164,7 @@ class Command(BaseCommand):
         for code, name, parent_code, account_type in PLAN_FULL:
             parent = Account.objects.filter(company=company, code=parent_code).first() if parent_code else None
 
-            account, was_created = Account.objects.get_or_create(
+            _, was_created = Account.objects.get_or_create(
                 company=company,
                 code=code,
                 defaults={

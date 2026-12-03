@@ -441,7 +441,7 @@ class AccountingService:
                 account=account,
                 debit=amount,
                 credit=0,
-                description=f"Compra - {account.name}",
+                description=f"Purchase - {account.name}",
             )
 
         # ==========================
@@ -495,17 +495,17 @@ class AccountingService:
                 company,
                 "SUPPLIERS",
                 "account_suppliers",
-                "Proveedores",
+                "Suppliers",
             )
-            credit_description = f"Proveedor {purchase.supplier.name}"
+            credit_description = f"Supplier {purchase.supplier.name}"
         else:
             account_credit = AccountingService.get_account(
                 company,
                 "CASH",
                 "account_cash",
-                "Caja",
+                "Cash",
             )
-            credit_description = "Pago al contado"
+            credit_description = "Cash Payment"
 
         JournalEntryLine.objects.create(
             entry=entry,
