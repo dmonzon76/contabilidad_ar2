@@ -1,5 +1,4 @@
-from django.db.models import Count
-from django.db.models import Sum
+from django.db.models import Count, Sum
 from django.views.generic import TemplateView
 
 from payroll.models import (

@@ -5,7 +5,6 @@ from django.shortcuts import (
     render,
 )
 
-import fiscal.models
 from fiscal.forms.thirdparty_tax_rule import (
     ThirdPartyTaxRuleForm,
 )

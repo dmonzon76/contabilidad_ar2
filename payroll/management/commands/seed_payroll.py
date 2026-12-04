@@ -1,10 +1,9 @@
 from django.core.management.base import BaseCommand
 
 from company.models import Company
-
 from payroll.models import (
-    LaborAgreement,
     JobCategory,
+    LaborAgreement,
     SalaryConcept,
 )
 

@@ -8,6 +8,7 @@ from products.models import Product
 
 from .sale import Sale
 
+
 class SaleItem(models.Model):
     sale = models.ForeignKey(
         Sale,

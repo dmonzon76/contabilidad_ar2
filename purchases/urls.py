@@ -4,9 +4,9 @@ from purchases.views.dashboard import purchases_dashboard
 from purchases.views.purchase import (
     PurchaseCreateView,
     PurchaseDeleteView,
-    PurchaseWorkspaceView,
     PurchaseListView,
     PurchaseUpdateView,
+    PurchaseWorkspaceView,
     purchase_recalculate,
 )
 from purchases.views.supplier import (

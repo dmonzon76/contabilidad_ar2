@@ -3,7 +3,6 @@ from datetime import date
 from django.core.management.base import BaseCommand
 
 from company.models import Company
-
 from payroll.models import (
     AttendanceRecord,
     Employee,

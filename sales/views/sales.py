@@ -13,7 +13,6 @@ from inventory.integration import update_inventory_from_sale, validate_inventory
 from inventory.models import InventoryMovement
 from sales.forms.sale import SaleForm
 from sales.forms.sale_item import SaleItemForm
-from sales.models import CreditNote
 from sales.models.credit_note import CreditNote
 from sales.models.sale import Sale
 from sales.models.sale_item import SaleItem

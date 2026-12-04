@@ -1,7 +1,5 @@
 from django.shortcuts import get_object_or_404, redirect, render
-from urllib3 import request
 
-from company.forms import company
 from core.middleware.active_company import get_active_company_from_request
 from products.forms import ProductForm
 from products.models import Product

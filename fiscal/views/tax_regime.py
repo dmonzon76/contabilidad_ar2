@@ -4,6 +4,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from fiscal.forms.tax_regime import TaxRegimeForm
 from fiscal.models import TaxRegime
 
+
 @login_required
 def tax_regime_list(request):
 

@@ -4,7 +4,6 @@ from payroll.models import (
     Employee,
     PayrollPeriod,
 )
-
 from payroll.services.payroll_calculator import (
     PayrollCalculator,
 )

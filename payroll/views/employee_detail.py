@@ -1,4 +1,3 @@
-from django.template import context
 from django.views.generic import DetailView
 
 from payroll.models import (

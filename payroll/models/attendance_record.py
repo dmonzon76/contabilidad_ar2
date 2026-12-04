@@ -2,6 +2,7 @@
 
 from django.db import models
 
+
 class AttendanceRecord(models.Model):
 
     employee = models.ForeignKey(

@@ -24,7 +24,6 @@ from purchases.forms.purchase import (
     PurchaseRetentionFormSet,
     PurchaseTaxFormSet,
 )
-from purchases.models import purchase
 from purchases.models.purchase import Purchase
 
 # ============================================================

@@ -1,5 +1,4 @@
-from django.shortcuts import get_object_or_404
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.views import View
 
 from payroll.models import Employee

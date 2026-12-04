@@ -1,5 +1,5 @@
 from decimal import Decimal
-from typing import Type, cast
+from typing import cast
 
 from django import forms
 from django.forms import inlineformset_factory
@@ -86,6 +86,7 @@ class PurchaseLineForm(forms.ModelForm):
     class Meta:
         model = PurchaseLine
         fields = [
+            "product",
             "description",
             "quantity",
             "unit_price",
@@ -93,6 +94,7 @@ class PurchaseLineForm(forms.ModelForm):
             "expense_account",
         ]
         labels = {
+            "product": "Producto",
             "description": "Concepto / Descripción",
             "quantity": "Cantidad",
             "unit_price": "Precio Unitario (Neto)",
@@ -100,6 +102,7 @@ class PurchaseLineForm(forms.ModelForm):
             "expense_account": "Cuenta de Gasto",
         }
         widgets = {
+            "product": forms.Select(attrs={"class": "form-select"}),
             "description": forms.TextInput(
                 attrs={
                     "class": "form-control",
@@ -125,14 +128,7 @@ class PurchaseLineForm(forms.ModelForm):
             "tax": TaxSelect(attrs={"class": "form-select"}),
             "expense_account": forms.Select(attrs={"class": "form-select"}),
             
-            "MERCHANDISE_INVENTORY": [
-                "1.1.11",
-                "MERCHANDISE_INVENTORY",
-            ],
-            "RAW_MATERIALS": [
-                "1.1.12",
-                "RAW_MATERIALS",
-            ],
+            
         }
 
     def __init__(self, *args, **kwargs):
