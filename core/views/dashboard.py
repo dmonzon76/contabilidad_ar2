@@ -1,11 +1,14 @@
 import json
+from urllib import request
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 
+import company
 from company.models import Company
+from core.services.role_service import get_user_modules
 from inventory.models import InventoryMovement
 from payroll.models import Employee, FamilyMember, PayrollReceipt
 from purchases.models.purchase import Purchase
@@ -89,10 +92,19 @@ def main_dashboard(request):
         or 0
     )
 
+    modules = (
+    get_user_modules(request.user)
+    .select_related(
+        "module",
+        "module__category",
+    )
+)
+
     context = {
         "active_company": company,
         "company": company,
         "today": today,
+        "modules": modules,
         "kpi": {
             "total_sales_month": float(total_sales_month),
             "total_purchases_month": float(total_purchases_month),

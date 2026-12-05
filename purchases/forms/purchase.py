@@ -6,6 +6,7 @@ from django.forms import inlineformset_factory
 
 from accounting.models import Account
 from fiscal.models import Tax
+from products.models import Product
 from purchases.models import (
     Purchase,
     PurchaseLine,
@@ -17,8 +18,25 @@ from suppliers.models import Supplier
 
 
 class TaxSelect(forms.Select):
-    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
-        option = super().create_option(name, value, label, selected, index, subindex=subindex, attrs=attrs)
+    def create_option(
+        self,
+        name,
+        value,
+        label,
+        selected,
+        index,
+        subindex=None,
+        attrs=None,
+    ):
+        option = super().create_option(
+            name,
+            value,
+            label,
+            selected,
+            index,
+            subindex=subindex,
+            attrs=attrs,
+        )
         tax = getattr(value, "instance", None)
         if tax is not None:
             option["attrs"]["data-rate"] = str(tax.rate)
@@ -62,9 +80,9 @@ class PurchaseForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         company = kwargs.pop("company", None)
         company_id = kwargs.pop("company_id", None)
+
         super().__init__(*args, **kwargs)
 
-        # Filtrar proveedores activos de la empresa actual
         if company:
             self.fields["supplier"].queryset = Supplier.objects.filter(
                 company=company,
@@ -127,21 +145,46 @@ class PurchaseLineForm(forms.ModelForm):
             ),
             "tax": TaxSelect(attrs={"class": "form-select"}),
             "expense_account": forms.Select(attrs={"class": "form-select"}),
-            
-            
         }
 
     def __init__(self, *args, **kwargs):
         company = kwargs.pop("company", None)
         company_id = kwargs.pop("company_id", None)
+
         super().__init__(*args, **kwargs)
 
-        self.fields["tax"].queryset = Tax.objects.filter(enabled=True)
-        expense_account_field = cast(forms.ModelChoiceField, self.fields["expense_account"])
+        product_field = cast(
+            forms.ModelChoiceField,
+            self.fields["product"],
+        )
+
+        self.fields["tax"].queryset = Tax.objects.filter(
+            enabled=True,
+        )
+
+        expense_account_field = cast(
+            forms.ModelChoiceField,
+            self.fields["expense_account"],
+        )
+
         if company is not None:
-            expense_account_field.queryset = Account.objects.filter(company=company, is_active=True)
+            product_field.queryset = Product.objects.filter(
+                company=company,
+            )
+
+            expense_account_field.queryset = Account.objects.filter(
+                company=company,
+                is_active=True,
+            )
         elif company_id is not None:
-            expense_account_field.queryset = Account.objects.filter(company_id=company_id, is_active=True)
+            product_field.queryset = Product.objects.filter(
+                company_id=company_id,
+            )
+
+            expense_account_field.queryset = Account.objects.filter(
+                company_id=company_id,
+                is_active=True,
+            )
 
 
 class PurchasePerceptionForm(forms.ModelForm):
@@ -261,7 +304,10 @@ class PurchaseTaxForm(forms.ModelForm):
         cleaned_data = super().clean()
         taxable_base = cleaned_data.get("taxable_base") or Decimal("0.00")
         if taxable_base > 0 and not cleaned_data.get("tax"):
-            self.add_error("tax", "Seleccioná un impuesto para la base imponible indicada.")
+            self.add_error(
+                "tax",
+                "Seleccioná un impuesto para la base imponible indicada.",
+            )
         return cleaned_data
 
 
