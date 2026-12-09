@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Product Created{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="card shadow-sm">
+        <div class="card-body text-center py-5">
+            <div class="mb-3">
+                <span class="badge text-bg-success">
+                    Product Created
+                </span>
+            </div>
+
+            <h1 class="h4 mb-3">
+                Product created successfully
+            </h1>
+
+            <p class="mb-1">
+                <strong>{{ product.name }}</strong>
+            </p>
+
+            <p class="text-muted mb-1">
+                SKU: {{ product.sku }}
+            </p>
+
+            <p class="text-muted mb-4">
+                Company: {{ product.company.name }}
+            </p>
+
+            <div class="d-flex justify-content-center gap-2">
+                <button
+                    type="button"
+                    class="btn btn-primary"
+                    onclick="window.close();"
+                >
+                    Close and return to Purchase
+                </button>
+
+                <a
+                    href="{% url 'products:product_list' %}"
+                    class="btn btn-outline-secondary"
+                >
+                    View Products
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

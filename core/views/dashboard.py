@@ -1,12 +1,10 @@
 import json
-from urllib import request
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 
-import company
 from company.models import Company
 from core.services.role_service import get_user_modules
 from inventory.models import InventoryMovement
@@ -92,31 +90,52 @@ def main_dashboard(request):
         or 0
     )
 
-    modules = (
-    get_user_modules(request.user)
-    .select_related(
-        "module",
-        "module__category",
+    modules = get_user_modules(request.user)
+
+    role_modules = {
+        item.module.code.lower()
+        for item in modules
+    }
+
+    can_create_products = any(
+        item.module.code == "PRODUCTS"
+        and item.can_create
+        for item in modules
     )
-)
+
+    can_create_suppliers = any(
+        item.module.code == "SUPPLIERS"
+        and item.can_create
+        for item in modules
+    )
+
+    can_create_purchases = any(
+        item.module.code == "PURCHASES"
+        and item.can_create
+        for item in modules
+    )
 
     context = {
-        "active_company": company,
-        "company": company,
-        "today": today,
-        "modules": modules,
-        "kpi": {
-            "total_sales_month": float(total_sales_month),
-            "total_purchases_month": float(total_purchases_month),
-            "cash_flow_month": float(cash_flow_month),
-            "inventory_value": float(inventory_value),
-        },
-        "dashboard_data": dashboard_data,
-        "dashboard_data_json": json.dumps(dashboard_data),
-        "active_employees": active_employees,
-        "family_members": family_members,
-        "payroll_receipts": payroll_receipts,
-        "payroll_cost": float(payroll_cost),
-    }
+    "active_company": company,
+    "company": company,
+    "today": today,
+    "modules": modules,
+    "role_modules": role_modules,
+    "can_create_products": can_create_products,
+    "can_create_suppliers": can_create_suppliers,
+    "can_create_purchases": can_create_purchases,
+    "kpi": {
+        "total_sales_month": float(total_sales_month),
+        "total_purchases_month": float(total_purchases_month),
+        "cash_flow_month": float(cash_flow_month),
+        "inventory_value": float(inventory_value),
+    },
+    "dashboard_data": dashboard_data,
+    "dashboard_data_json": json.dumps(dashboard_data),
+    "active_employees": active_employees,
+    "family_members": family_members,
+    "payroll_receipts": payroll_receipts,
+    "payroll_cost": float(payroll_cost),
+}
 
     return render(request, "dashboard/main_dashboard.html", context)

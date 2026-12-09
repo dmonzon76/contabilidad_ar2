@@ -1,14 +1,55 @@
 <div class="d-flex flex-wrap gap-2 mb-4">
-    {% if 'customers' in role_modules %}
-        <a href="{% url 'customers:customer_list' %}" class="btn btn-outline-primary">Customers</a>
-        {% if is_owner or role == "DATAENTRY" %}
-            <a href="{% url 'customers:customer_add' %}" class="btn btn-primary">Add Customer</a>
-        {% endif %}
+    {% if "products" in role_modules %}
+        <a
+            href="{% url 'products:product_list' %}"
+            class="btn btn-outline-primary"
+        >
+            Products
+        </a>
     {% endif %}
-    {% if 'suppliers' in role_modules %}
-        <a href="{% url 'suppliers:supplier_list' %}" class="btn btn-outline-primary">Suppliers</a>
-        {% if is_owner or role == "DATAENTRY" %}
-            <a href="{% url 'suppliers:supplier_add' %}" class="btn btn-primary">Add Supplier</a>
-        {% endif %}
+
+    {% if can_create_products %}
+        <a
+            href="{% url 'products:product_add' %}"
+            class="btn btn-primary"
+        >
+            Add Product
+        </a>
+    {% endif %}
+
+    {% if "purchases" in role_modules %}
+        <a
+            href="{% url 'purchases:purchase_list' %}"
+            class="btn btn-outline-primary"
+        >
+            Purchases
+        </a>
+    {% endif %}
+
+    {% if can_create_purchases %}
+        <a
+            href="{% url 'purchases:purchase_create' %}"
+            class="btn btn-primary"
+        >
+            Add Purchase
+        </a>
+    {% endif %}
+
+    {% if "suppliers" in role_modules %}
+        <a
+            href="{% url 'suppliers:supplier_list' %}"
+            class="btn btn-outline-primary"
+        >
+            Suppliers
+        </a>
+    {% endif %}
+
+    {% if can_create_suppliers %}
+        <a
+            href="{% url 'suppliers:supplier_add' %}"
+            class="btn btn-primary"
+        >
+            Add Supplier
+        </a>
     {% endif %}
 </div>
