@@ -23,10 +23,9 @@ local_settings.py
 *.log
 
 # ============================================
-# IDE / EDITOR
+# IDE / EDITOR - LOCAL CONFIGURATION
 # ============================================
-.vscode/*
-!.vscode/settings.json
+.vscode/
 .idea/
 .metadata/
 
