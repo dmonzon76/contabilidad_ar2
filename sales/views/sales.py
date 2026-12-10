@@ -1,5 +1,8 @@
+import logging
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
@@ -16,6 +19,8 @@ from sales.forms.sale_item import SaleItemForm
 from sales.models.credit_note import CreditNote
 from sales.models.sale import Sale
 from sales.models.sale_item import SaleItem
+
+logger = logging.getLogger(__name__)
 
 # ============================================================
 # LISTA DE VENTAS
@@ -217,6 +222,8 @@ def sale_item_delete(request, pk):
 
 @login_required
 @require_POST
+@login_required
+@require_POST
 def issue_sale(request, pk):
     sale = get_object_or_404(
         Sale,
@@ -225,40 +232,84 @@ def issue_sale(request, pk):
     )
 
     if sale.status != "DRAFT":
-        messages.warning(request, "La venta ya fue emitida anteriormente.")
-        return redirect("sales:sale_workspace", pk=sale.pk)
+        messages.warning(
+            request,
+            "La venta ya fue emitida anteriormente.",
+        )
+        return redirect(
+            "sales:sale_workspace",
+            pk=sale.pk,
+        )
 
     if not sale.items.exists():
-        messages.error(request, "No se puede emitir una venta sin ítems cargados.")
-        return redirect("sales:sale_workspace", pk=sale.pk)
+        messages.error(
+            request,
+            "No se puede emitir una venta sin ítems cargados.",
+        )
+        return redirect(
+            "sales:sale_workspace",
+            pk=sale.pk,
+        )
 
     try:
-       with transaction.atomic():
+        with transaction.atomic():
+            # 1. Validar periodo contable.
+            get_open_period_for_date(sale.date)
 
-        # 1. Recalcular subtotales
-        sale.recalc_totals()
+            # 2. Recalcular importes.
+            sale.recalc_totals()
+            sale.refresh_from_db()
 
-        # 2. Validación previa de inventario
-        validate_inventory_before_issue(sale)
+            # 3. Validar stock antes de modificarlo.
+            validate_inventory_before_issue(sale)
 
-        # 3. Descontar stock y contabilizar
-        update_inventory_from_sale(sale)
-        AccountingService.post_sale(sale)
+            # 4. Generar movimientos dentro de una única transacción.
+            update_inventory_from_sale(sale)
+            AccountingService.post_sale(sale)
 
-        # 4. Cambiar estado a emitida
-        sale.status = "ISSUED"
-        sale.save(update_fields=["status"])
+            # 5. Emitir la venta.
+            sale.status = "ISSUED"
+            sale.save(
+                update_fields=["status"],
+            )
 
         messages.success(
             request,
-            f"Venta N° {sale.number} emitida y contabilizada correctamente.",
+            (f"Venta N° {sale.number} emitida, contabilizada y descontada del inventario."),
         )
 
-    except Exception as e:
-        messages.error(request, f"Error al emitir la venta: {str(e)}")
+    except NoOpenPeriodError as exc:
+        messages.error(
+            request,
+            f"No se puede emitir la venta: {exc}",
+        )
 
-    return redirect("sales:sale_workspace", pk=sale.pk)
+    except ValidationError as exc:
+        if hasattr(exc, "messages"):
+            error_message = " ".join(exc.messages)
+        else:
+            error_message = str(exc)
 
+        messages.error(
+            request,
+            f"No se puede emitir la venta: {error_message}",
+        )
+
+    except Exception as exc:
+        logger.exception(
+            "Unexpected error issuing sale %s",
+            sale.pk,
+        )
+
+        messages.error(
+            request,
+            f"Error inesperado al emitir la venta: {exc}",
+        )
+
+    return redirect(
+        "sales:sale_workspace",
+        pk=sale.pk,
+    )
 
 # ============================================================
 # ELIMINAR VENTA

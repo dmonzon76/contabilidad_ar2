@@ -204,8 +204,7 @@ class AccountingService:
         if existing:
             return existing
 
-        is_service = getattr(sale, "is_service", False) or getattr(sale, "sale_type", "") == "SERVICE"
-
+        
         create_kwargs = {
             "company": company,
             "period": period,
@@ -320,14 +319,27 @@ class AccountingService:
             )
 
         # 6. DEBE / HABER: Costo de Mercadería Vendida e Inventario
-        total_cost = getattr(sale, "total_cost", Decimal("0.00"))
-        if not is_service and total_cost > 0:
+
+        # 6. DEBE / HABER:
+        # Costo de Mercadería Vendida e Inventario
+        total_cost = sum(
+            (
+                movement.total_cost
+                for movement in sale.inventory_movements.filter(
+                    movement_type="OUT",
+                )
+            ),
+            Decimal("0.00"),
+        )
+
+        if total_cost > Decimal("0.00"):
             account_cmv = AccountingService.get_account(
                 company,
                 "COGS",
                 "account_cmv",
                 "Costo de Mercaderías Vendidas",
             )
+
             account_inventory = AccountingService.get_account(
                 company,
                 "INVENTORY",
@@ -339,13 +351,14 @@ class AccountingService:
                 entry=entry,
                 account=account_cmv,
                 debit=total_cost,
-                credit=0,
+                credit=Decimal("0.00"),
                 description="Costo de mercadería vendida",
             )
+
             JournalEntryLine.objects.create(
                 entry=entry,
                 account=account_inventory,
-                debit=0,
+                debit=Decimal("0.00"),
                 credit=total_cost,
                 description="Salida de inventario",
             )
