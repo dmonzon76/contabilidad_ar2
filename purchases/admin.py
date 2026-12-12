@@ -1,6 +1,4 @@
 from django.contrib import admin
-from django.urls import reverse
-from django.utils.html import format_html
 
 from purchases.models.purchase import (
     Purchase,
@@ -57,9 +55,7 @@ class PurchaseAdmin(admin.ModelAdmin):
         "perception_amount",
         "retention_amount",
         "total_amount",
-        "view_pdf",
-        "duplicate_purchase",
-        "generate_journal_entry",
+        
     )
 
     list_filter = ("company", "supplier", "date")
@@ -84,23 +80,13 @@ class PurchaseAdmin(admin.ModelAdmin):
     # Custom admin buttons
     # --------------------------------------------------------
 
-    def view_pdf(self, obj):
-        url = reverse("purchases:purchase_pdf", args=[obj.id])
-        return format_html('<a class="button" href="{}">PDF</a>', url)
+   
 
-    view_pdf.short_description = "PDF"
+   
 
-    def duplicate_purchase(self, obj):
-        url = reverse("purchases:purchase_duplicate", args=[obj.id])
-        return format_html('<a class="button" href="{}">Duplicate</a>', url)
+  
 
-    duplicate_purchase.short_description = "Duplicate"
-
-    def generate_journal_entry(self, obj):
-        url = reverse("purchases:purchase_generate_entry", args=[obj.id])
-        return format_html('<a class="button" href="{}">Journal Entry</a>', url)
-
-    generate_journal_entry.short_description = "Journal Entry"
+  
 
     # --------------------------------------------------------
     # Mass actions

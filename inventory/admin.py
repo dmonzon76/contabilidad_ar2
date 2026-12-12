@@ -258,7 +258,7 @@ class InventoryMovementAdmin(admin.ModelAdmin):
         "sale",
     )
 
-    date_hierarchy = "date"
+    #date_hierarchy = "date"
 
     ordering = (
         "-date",
