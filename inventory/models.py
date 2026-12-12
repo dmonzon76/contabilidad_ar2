@@ -9,6 +9,142 @@ from products.models import Product
 from purchases.models.purchase import Purchase
 from sales.models.sale import Sale
 
+VALUATION_PPP = "PPP"
+VALUATION_FIFO = "FIFO"
+VALUATION_SPECIFIC = "SPECIFIC"
+
+
+IMPLEMENTED_VALUATION_METHOD_CHOICES = [
+    (
+        VALUATION_PPP,
+        "Moving Weighted Average",
+    ),
+]
+
+
+VALUATION_METHOD_CHOICES = [
+    (
+        VALUATION_PPP,
+        "Moving Weighted Average",
+    ),
+    (
+        VALUATION_FIFO,
+        "First In, First Out",
+    ),
+    (
+        VALUATION_SPECIFIC,
+        "Specific Identification",
+    ),
+]
+
+
+
+
+
+
+class InventorySettings(models.Model):
+    """
+    Inventory configuration for one company.
+
+    The valuation method is selected per company. Only implemented
+    valuation methods can be selected operationally.
+
+    A valuation method cannot be changed after inventory movements
+    exist without running a controlled conversion process.
+    """
+
+    company = models.OneToOneField(
+        Company,
+        on_delete=models.CASCADE,
+        related_name="inventory_settings",
+    )
+
+    valuation_method = models.CharField(
+        max_length=20,
+        choices=IMPLEMENTED_VALUATION_METHOD_CHOICES,
+        default=VALUATION_PPP,
+    )
+
+    allow_negative_stock = models.BooleanField(
+        default=False,
+    )
+
+    cost_decimal_places = models.PositiveSmallIntegerField(
+        default=4,
+    )
+
+    is_active = models.BooleanField(
+        default=True,
+    )
+
+    class Meta:
+        verbose_name = "Inventory Settings"
+        verbose_name_plural = "Inventory Settings"
+
+    def clean(self):
+        super().clean()
+
+        if self.cost_decimal_places not in {
+            2,
+            3,
+            4,
+            5,
+            6,
+        }:
+            raise ValidationError(
+                {
+                    "cost_decimal_places": (
+                        "Cost decimal places must be "
+                        "between 2 and 6."
+                    )
+                }
+            )
+
+        if self.pk is None:
+            return
+
+        previous = (
+            InventorySettings.objects.filter(
+                pk=self.pk,
+            )
+            .only("valuation_method")
+            .first()
+        )
+
+        if previous is None:
+            return
+
+        method_changed = (
+            previous.valuation_method
+            != self.valuation_method
+        )
+
+        if not method_changed:
+            return
+
+        if InventoryMovement.objects.filter(
+            company=self.company,
+        ).exists():
+            raise ValidationError(
+                {
+                    "valuation_method": (
+                        "The valuation method cannot be changed "
+                        "while inventory movements exist. "
+                        "A controlled valuation conversion is required."
+                    )
+                }
+            )
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return (
+            f"Inventory Settings - "
+            f"{self.company.name} - "
+            f"{self.get_valuation_method_display()}"
+        )
 
 class Location(models.Model):
     """
@@ -99,6 +235,27 @@ class InventoryItem(models.Model):
         decimal_places=2,
         default=0,
     )
+
+    average_cost = models.DecimalField(
+        max_digits=18,
+        decimal_places=4,
+        default=decimal.Decimal("0.0000"),
+        help_text=(
+            "Current moving weighted average cost. "
+            "Used when the valuation method is PPP."
+        ),
+    )
+
+    inventory_value = models.DecimalField(
+        max_digits=20,
+        decimal_places=2,
+        default=decimal.Decimal("0.00"),
+        help_text=(
+            "Current inventory value for this product "
+            "and location."
+        ),
+    )
+
 
     min_stock = models.DecimalField(
         max_digits=12,
@@ -192,6 +349,51 @@ class InventoryMovement(models.Model):
         max_length=3,
         choices=MOVEMENT_TYPES,
     )
+    valuation_method = models.CharField(
+        max_length=20,
+        choices=VALUATION_METHOD_CHOICES,
+        default=VALUATION_PPP,
+        help_text=(
+            "Valuation method applied when this movement "
+            "was created."
+        ),
+    )
+
+    quantity_before = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=decimal.Decimal("0.00"),
+    )
+
+    quantity_after = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=decimal.Decimal("0.00"),
+    )
+
+    average_cost_before = models.DecimalField(
+        max_digits=18,
+        decimal_places=4,
+        default=decimal.Decimal("0.0000"),
+    )
+
+    average_cost_after = models.DecimalField(
+        max_digits=18,
+        decimal_places=4,
+        default=decimal.Decimal("0.0000"),
+    )
+
+    inventory_value_before = models.DecimalField(
+        max_digits=20,
+        decimal_places=2,
+        default=decimal.Decimal("0.00"),
+    )
+
+    inventory_value_after = models.DecimalField(
+        max_digits=20,
+        decimal_places=2,
+        default=decimal.Decimal("0.00"),
+    )
 
     quantity = models.DecimalField(
         max_digits=12,
@@ -199,15 +401,15 @@ class InventoryMovement(models.Model):
     )
 
     unit_cost = models.DecimalField(
-        max_digits=12,
-        decimal_places=2,
-        default=0,
+        max_digits=18,
+        decimal_places=4,
+        default=decimal.Decimal("0.0000"),
     )
 
     total_cost = models.DecimalField(
         max_digits=12,
         decimal_places=2,
-        default=0,
+        default=decimal.Decimal("0.00"),
     )
 
     note = models.CharField(
@@ -285,3 +487,5 @@ class InventoryMovement(models.Model):
                 item.quantity -= self.quantity
 
             item.save(update_fields=["quantity"])
+
+

@@ -255,20 +255,31 @@ class PurchaseUpdateView(UpdateView):
             formsets = self._get_formsets(purchase)
 
             if all(formset.is_valid() for formset in formsets.values()):
-                with transaction.atomic():
-                    purchase.save()
-                    for formset in formsets.values():
-                        formset.instance = purchase
-                        formset.save()
-                    purchase.calculate_totals()
+               with transaction.atomic():
+                purchase.save()
 
-                self.object = purchase
-                return redirect(self.get_success_url())
+                for formset in formsets.values():
+                    formset.instance = purchase
+                    formset.save()
 
-        return self.render_to_response(self.get_context_data(form=form, **self._get_formsets(purchase)))
+                purchase.calculate_totals()
 
-    def get_success_url(self):
-        return reverse_lazy("purchases:purchase_workspace", kwargs={"pk": self.object.pk})
+                inventory.integration.update_inventory_from_purchase(
+                    purchase,
+                )
+
+                AccountingService.post_purchase(
+                    purchase,
+                )
+
+                if purchase.generates_supplier_ledger:
+                    create_supplier_cc_from_purchase(
+                        purchase,
+                    )
+
+            self.object = purchase
+            def get_success_url(self):
+                    return reverse_lazy("purchases:purchase_workspace", kwargs={"pk": self.object.pk})
 
 
 # ============================================================

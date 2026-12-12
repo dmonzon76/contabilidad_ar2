@@ -11,9 +11,9 @@ from accounting.models import (
     Account,
     AccountingSettings,
     FiscalYear,
+    JournalEntry,
     Period,
 )
-from accounting.models.journal import JournalEntry
 from accounting.services.accounting_service import AccountingService
 from company.models import Company, CompanyUser
 from customers.models import Customer
@@ -22,6 +22,7 @@ from inventory.integration import (
     update_inventory_from_sale,
     validate_inventory_before_issue,
 )
+from inventory.models import InventorySettings
 from products.models import Product
 from sales.models.sale import Sale
 from sales.models.sale_item import SaleItem
@@ -35,7 +36,15 @@ class PostSaleTest(TestCase):
             tax_id="30712345678",
             afip_category="RI",
         )
-
+        self.inventory_settings = (
+            InventorySettings.objects.create(
+                company=self.company,
+                valuation_method="PPP",
+                allow_negative_stock=False,
+                cost_decimal_places=4,
+                is_active=True,
+            )
+        )
         self.user = User.objects.create_superuser(
             username="sale_test_admin",
             email="sale-test@example.com",

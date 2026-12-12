@@ -2,12 +2,20 @@ from collections import defaultdict
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
+from django.db import transaction
 
 from inventory.models import (
     InventoryItem,
     InventoryMovement,
     Location,
 )
+from inventory.valuation.registry import (
+    get_valuation_strategy,
+)
+
+ZERO_QUANTITY = Decimal("0.00")
+ZERO_COST = Decimal("0.0000")
+ZERO_VALUE = Decimal("0.00")
 
 
 def get_default_location(company):
@@ -20,29 +28,42 @@ def get_default_location(company):
     )
 
 
+def get_inventory_cost_decimal_places(company):
+    """
+    Return the cost precision configured for the company.
+    """
+    try:
+        return company.inventory_settings.cost_decimal_places
+    except AttributeError as exc:
+        raise ValidationError((f'Inventory settings are not configured for company "{company.name}".')) from exc
+
+
 def validate_inventory_before_issue(sale):
     """
-    Valida el inventario antes de emitir una venta.
+    Validate inventory before issuing a sale.
 
-    Reglas:
-    - Los servicios no validan stock.
-    - Los productos físicos necesitan una ubicación.
-    - Los productos físicos deben existir en inventario.
-    - El stock debe alcanzar para la cantidad total vendida.
+    Rules:
+    - Services do not validate stock.
+    - Physical products require an inventory location.
+    - Physical products must exist in inventory.
+    - Available quantity must cover the total quantity sold.
     """
     company = sale.company
 
-    required_by_product = defaultdict(lambda: Decimal("0.00"))
+    required_by_product = defaultdict(lambda: ZERO_QUANTITY)
 
     products = {}
 
-    for sale_item in sale.items.select_related("product"):
+    for sale_item in sale.items.select_related(
+        "product",
+    ):
         product = sale_item.product
 
         if product is None or product.is_service:
             continue
 
         required_by_product[product.pk] += sale_item.quantity
+
         products[product.pk] = product
 
     if not required_by_product:
@@ -51,7 +72,7 @@ def validate_inventory_before_issue(sale):
     location = get_default_location(company)
 
     if location is None:
-        raise ValidationError("Cannot issue document. No inventory location configured for this company.")
+        raise ValidationError(("Cannot issue document. No inventory location configured for this company."))
 
     for product_id, required_quantity in required_by_product.items():
         product = products[product_id]
@@ -71,25 +92,64 @@ def validate_inventory_before_issue(sale):
             raise ValidationError(
                 (
                     "Cannot issue document. "
-                    f'Insufficient stock for product "{product.name}". '
+                    f"Insufficient stock for product "
+                    f'"{product.name}". '
                     f"Available: {inventory_item.quantity}. "
                     f"Required: {required_quantity}."
                 )
             )
 
 
+def _prepare_existing_inventory_item_for_ppp(
+    inventory_item,
+):
+    """
+    Transitional compatibility for inventory created before PPP.
+
+    Existing test/demo inventory can have quantity but no persisted
+    average_cost. In that case, use the last valid inbound cost as
+    the initial PPP cost.
+
+    This should only affect legacy records created before migration
+    0009. New inventory is valued directly through the PPP engine.
+    """
+    if inventory_item.quantity <= ZERO_QUANTITY or inventory_item.average_cost > ZERO_COST:
+        return
+
+    legacy_cost = inventory_item.get_current_cost()
+
+    if legacy_cost <= ZERO_COST:
+        return
+
+    inventory_item.average_cost = legacy_cost
+
+    inventory_item.inventory_value = (inventory_item.quantity * inventory_item.average_cost).quantize(
+        ZERO_VALUE,
+    )
+
+    inventory_item.save(
+        update_fields=[
+            "average_cost",
+            "inventory_value",
+        ]
+    )
+
+
 # ============================================================
-# ENTRADAS DE STOCK (COMPRAS)
+# STOCK ENTRIES - PURCHASES
 # ============================================================
 
 
+@transaction.atomic
 def update_inventory_from_purchase(purchase):
     company = purchase.company
     location = get_default_location(company)
 
     inventory_lines = [
         line
-        for line in purchase.lines.select_related("product")
+        for line in purchase.lines.select_related(
+            "product",
+        )
         if line.product is not None and not line.product.is_service
     ]
 
@@ -97,47 +157,93 @@ def update_inventory_from_purchase(purchase):
         return
 
     if location is None:
-        raise ValidationError("Cannot register purchase inventory. No inventory location configured for this company.")
+        raise ValidationError(
+            ("Cannot register purchase inventory. No inventory location configured for this company.")
+        )
+
+    strategy = get_valuation_strategy(company)
+
+    cost_decimal_places = get_inventory_cost_decimal_places(company)
 
     for line in inventory_lines:
-        item, _created = InventoryItem.objects.get_or_create(
+        inventory_item, _created = InventoryItem.objects.get_or_create(
             company=company,
             product=line.product,
             location=location,
             defaults={
-                "quantity": Decimal("0.00"),
-                "min_stock": Decimal("0.00"),
+                "quantity": ZERO_QUANTITY,
+                "average_cost": ZERO_COST,
+                "inventory_value": ZERO_VALUE,
+                "min_stock": ZERO_QUANTITY,
             },
         )
 
-        unit_cost = line.unit_price or Decimal("0.00")
+        inventory_item = InventoryItem.objects.select_for_update().get(
+            pk=inventory_item.pk,
+        )
+
+        _prepare_existing_inventory_item_for_ppp(
+            inventory_item,
+        )
+
+        unit_cost = line.unit_price or ZERO_VALUE
+
+        valuation = strategy.calculate_inbound(
+            current_quantity=inventory_item.quantity,
+            current_average_cost=(inventory_item.average_cost),
+            incoming_quantity=line.quantity,
+            incoming_unit_cost=unit_cost,
+            cost_decimal_places=cost_decimal_places,
+        )
 
         InventoryMovement.objects.create(
             company=company,
-            item=item,
+            item=inventory_item,
             movement_type="IN",
+            valuation_method=(valuation.valuation_method),
             quantity=line.quantity,
-            unit_cost=unit_cost,
+            unit_cost=(valuation.movement_unit_cost),
+            quantity_before=(valuation.quantity_before),
+            quantity_after=(valuation.quantity_after),
+            average_cost_before=(valuation.average_cost_before),
+            average_cost_after=(valuation.average_cost_after),
+            inventory_value_before=(valuation.inventory_value_before),
+            inventory_value_after=(valuation.inventory_value_after),
             purchase=purchase,
-            note=f"Purchase {purchase.invoice_number}",
+            note=(f"Purchase {purchase.invoice_number}"),
         )
 
-        # No actualizar item.quantity aquí.
-        # InventoryMovement.save() ya incrementa el stock.
+        # InventoryMovement.save() updates quantity.
+        # Refresh before persisting PPP values.
+        inventory_item.refresh_from_db()
+
+        inventory_item.average_cost = valuation.average_cost_after
+
+        inventory_item.inventory_value = valuation.inventory_value_after
+
+        inventory_item.save(
+            update_fields=[
+                "average_cost",
+                "inventory_value",
+            ]
+        )
 
 
 # ============================================================
-# SALIDAS DE STOCK (VENTAS)
+# STOCK ISSUES - SALES
 # ============================================================
 
 
+@transaction.atomic
 def update_inventory_from_sale(sale):
     company = sale.company
     location = get_default_location(company)
 
     stock_items = [
         sale_item
-        for sale_item in sale.items.select_related("product")
+        for sale_item in sale.items.select_related(
+            "product",
+        )
         if sale_item.product is not None and not sale_item.product.is_service
     ]
 
@@ -145,85 +251,165 @@ def update_inventory_from_sale(sale):
         return
 
     if location is None:
-        raise ValidationError("Cannot issue sale inventory. No inventory location configured for this company.")
+        raise ValidationError(("Cannot issue sale inventory. No inventory location configured for this company."))
+
+    strategy = get_valuation_strategy(company)
+
+    cost_decimal_places = get_inventory_cost_decimal_places(company)
 
     for sale_item in stock_items:
-        inventory_item = InventoryItem.objects.get(
-            company=company,
-            product=sale_item.product,
-            location=location,
+        try:
+            inventory_item = InventoryItem.objects.select_for_update().get(
+                company=company,
+                product=sale_item.product,
+                location=location,
+            )
+        except InventoryItem.DoesNotExist as exc:
+            raise ValidationError((f'Product "{sale_item.product.name}" is not registered in inventory.')) from exc
+
+        _prepare_existing_inventory_item_for_ppp(
+            inventory_item,
         )
 
-        unit_cost = inventory_item.get_current_cost()
-
-        if unit_cost <= 0:
-            raise ValidationError((f'Product "{sale_item.product.name}" does not have a valid inventory cost.'))
+        valuation = strategy.calculate_outbound(
+            current_quantity=inventory_item.quantity,
+            current_average_cost=(inventory_item.average_cost),
+            outgoing_quantity=sale_item.quantity,
+            cost_decimal_places=cost_decimal_places,
+        )
 
         InventoryMovement.objects.create(
             company=company,
             item=inventory_item,
             movement_type="OUT",
+            valuation_method=(valuation.valuation_method),
             quantity=sale_item.quantity,
-            unit_cost=unit_cost,
+            unit_cost=(valuation.movement_unit_cost),
+            quantity_before=(valuation.quantity_before),
+            quantity_after=(valuation.quantity_after),
+            average_cost_before=(valuation.average_cost_before),
+            average_cost_after=(valuation.average_cost_after),
+            inventory_value_before=(valuation.inventory_value_before),
+            inventory_value_after=(valuation.inventory_value_after),
             sale=sale,
             note=f"Sale {sale.number}",
         )
 
-        # No actualizar inventory_item.quantity aquí.
-        # InventoryMovement.save() ya descuenta el stock.
+        # InventoryMovement.save() updates quantity.
+        # Refresh before persisting PPP values.
+        inventory_item.refresh_from_db()
 
+        inventory_item.average_cost = valuation.average_cost_after
 
-# ============================================================
-# REVERSIÓN DE VENTAS
-# ============================================================
+        inventory_item.inventory_value = valuation.inventory_value_after
 
-
-def revert_inventory_from_sale(sale):
-    movements = InventoryMovement.objects.filter(
-        company=sale.company,
-        sale=sale,
-        movement_type="OUT",
-    ).select_related("item")
-
-    for movement in movements:
-        item = movement.item
-        item.quantity += movement.quantity
-        item.save(
-            update_fields=["quantity"],
+        inventory_item.save(
+            update_fields=[
+                "average_cost",
+                "inventory_value",
+            ]
         )
 
-    movements.delete()
-
 
 # ============================================================
-# REVERSIÓN DE COMPRAS
+# SALE REVERSAL
 # ============================================================
 
 
-def revert_inventory_from_purchase(purchase):
-    movements = InventoryMovement.objects.filter(
-        company=purchase.company,
-        purchase=purchase,
-        movement_type="IN",
-    ).select_related("item")
+@transaction.atomic
+def revert_inventory_from_sale(sale):
+    movements = (
+        InventoryMovement.objects.select_for_update()
+        .filter(
+            company=sale.company,
+            sale=sale,
+            movement_type="OUT",
+        )
+        .select_related("item")
+        .order_by(
+            "-date",
+            "-id",
+        )
+    )
 
     for movement in movements:
-        item = movement.item
+        inventory_item = InventoryItem.objects.select_for_update().get(
+            pk=movement.item_id,
+        )
 
-        resulting_quantity = item.quantity - movement.quantity
-
-        if resulting_quantity < 0:
+        if inventory_item.quantity != movement.quantity_after:
             raise ValidationError(
                 (
-                    "Cannot revert purchase inventory movement for "
-                    f'"{item.product.name}". '
-                    "The resulting stock would be negative."
+                    "Cannot reverse sale inventory movement "
+                    f'for "{inventory_item.product.name}". '
+                    "Later inventory movements already exist."
                 )
             )
 
-        item.quantity = resulting_quantity
-        item.save(
-            update_fields=["quantity"],
+        inventory_item.quantity = movement.quantity_before
+
+        inventory_item.average_cost = movement.average_cost_before
+
+        inventory_item.inventory_value = movement.inventory_value_before
+
+        inventory_item.save(
+            update_fields=[
+                "quantity",
+                "average_cost",
+                "inventory_value",
+            ]
         )
 
-    movements.delete()
+        movement.delete()
+
+
+# ============================================================
+# PURCHASE REVERSAL
+# ============================================================
+
+
+@transaction.atomic
+def revert_inventory_from_purchase(purchase):
+    movements = (
+        InventoryMovement.objects.select_for_update()
+        .filter(
+            company=purchase.company,
+            purchase=purchase,
+            movement_type="IN",
+        )
+        .select_related("item")
+        .order_by(
+            "-date",
+            "-id",
+        )
+    )
+
+    for movement in movements:
+        inventory_item = InventoryItem.objects.select_for_update().get(
+            pk=movement.item_id,
+        )
+
+        if inventory_item.quantity != movement.quantity_after:
+            raise ValidationError(
+                (
+                    "Cannot reverse purchase inventory movement "
+                    f'for "{inventory_item.product.name}". '
+                    "Later inventory movements already exist."
+                )
+            )
+
+        inventory_item.quantity = movement.quantity_before
+
+        inventory_item.average_cost = movement.average_cost_before
+
+        inventory_item.inventory_value = movement.inventory_value_before
+
+        inventory_item.save(
+            update_fields=[
+                "quantity",
+                "average_cost",
+                "inventory_value",
+            ]
+        )
+
+        movement.delete()
