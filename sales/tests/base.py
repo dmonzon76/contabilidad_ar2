@@ -1,3 +1,4 @@
+from calendar import monthrange
 from datetime import date
 
 from django.test import TestCase
@@ -24,8 +25,7 @@ class BaseSalesTestCase(TestCase):
         )
 
     def create_open_period(self, company):
-
-        fiscal_year = FiscalYear.objects.create(
+        fiscal_year: FiscalYear = FiscalYear.objects.create(
             company=company,
             year=2026,
             start_date=date(2026, 1, 1),
@@ -33,13 +33,29 @@ class BaseSalesTestCase(TestCase):
             status="OPEN",
         )
 
-        return Period.objects.create(
-            fiscal_year=fiscal_year,
-            month=11,
-            start_date=date(2026, 11, 1),
-            end_date=date(2026, 11, 30),
-            status="OPEN",
-        )
+        periods = []
+
+        for month in range(1, 13):
+            last_day = monthrange(2026, month)[1]
+            periods.append(
+                Period.objects.create(
+                    fiscal_year=fiscal_year,
+                    month=month,
+                    start_date=date(
+                        2026,
+                        month,
+                        1,
+                    ),
+                    end_date=date(
+                        2026,
+                        month,
+                        last_day,
+                    ),
+                    status="OPEN",
+                )
+            )
+
+        return periods
 
     def create_minimal_chart(self, company):
 
@@ -83,4 +99,18 @@ class BaseSalesTestCase(TestCase):
             code="4.1.01",
             name="Product Sales",
             account_type="INCOME",
+        )
+
+        Account.objects.create(
+            company=company,
+            code="1.1.05",
+            name="Inventory",
+            account_type="ASSET",
+        )
+
+        Account.objects.create(
+            company=company,
+            code="5.1.01",
+            name="Cost of Goods Sold",
+            account_type="EXPENSE",
         )

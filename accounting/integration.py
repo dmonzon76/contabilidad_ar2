@@ -96,13 +96,19 @@ def delete_customer_cc_from_sale(sale):
 
 
 def create_supplier_cc_from_purchase(purchase):
-    AccountMovement.objects.create(
+    return AccountMovement.objects.get_or_create(
         company=purchase.company,
         supplier=purchase.supplier,
         purchase=purchase,
-        movement_type="CREDIT",
-        amount=purchase.total_amount,
-        description=f"Compra {purchase.invoice_number}",
+        defaults={
+            "source_type": AccountMovement.SOURCE_PURCHASE,
+            "document_number": purchase.invoice_number,
+            "movement_type": AccountMovement.CREDIT,
+            "amount": purchase.total_amount,
+            "date": purchase.date,
+            "description": (f"Purchase {purchase.invoice_number}"),
+            "reference": f"purchase:{purchase.pk}",
+        },
     )
 
 

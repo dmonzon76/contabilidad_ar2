@@ -36,15 +36,16 @@ class PostSaleTest(TestCase):
             tax_id="30712345678",
             afip_category="RI",
         )
-        self.inventory_settings = (
-            InventorySettings.objects.create(
-                company=self.company,
-                valuation_method="PPP",
-                allow_negative_stock=False,
-                cost_decimal_places=4,
-                is_active=True,
-            )
+        self.inventory_settings, _ = InventorySettings.objects.update_or_create(
+            company=self.company,
+            defaults={
+                "valuation_method": "PPP",
+                "allow_negative_stock": False,
+                "cost_decimal_places": 4,
+                "is_active": True,
+            },
         )
+
         self.user = User.objects.create_superuser(
             username="sale_test_admin",
             email="sale-test@example.com",

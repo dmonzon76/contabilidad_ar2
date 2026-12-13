@@ -367,9 +367,13 @@ class AccountingService:
             customer=sale.customer,
             sale=sale,
             defaults={
-                "movement_type": "DEBIT",
+                "source_type": AccountMovement.SOURCE_SALE,
+                "document_number": sale.number,
+                "movement_type": AccountMovement.DEBIT,
                 "amount": sale.total_amount,
+                "date": sale.date,
                 "description": f"Sale {sale.number}",
+                "reference": f"sale:{sale.pk}",
             },
         )
 

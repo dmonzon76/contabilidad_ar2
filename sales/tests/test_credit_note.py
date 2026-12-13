@@ -1,8 +1,11 @@
 from datetime import date
 from decimal import Decimal
+from itertools import product
 
 from django.core.exceptions import ValidationError
 
+from accounting.forms import fiscal_year
+import company
 import inventory.integration
 from accounting.models import (
     Account,
@@ -43,21 +46,7 @@ class CreditNoteTests(BaseSalesTestCase):
             name="Test Customer",
         )
 
-        fiscal_year = FiscalYear.objects.create(
-            company=company,
-            year=2026,
-            start_date=date(2026, 1, 1),
-            end_date=date(2026, 12, 31),
-            status="OPEN",
-        )
-
-        Period.objects.create(
-            fiscal_year=fiscal_year,
-            month=11,
-            start_date=date(2026, 11, 1),
-            end_date=date(2026, 11, 30),
-            status="OPEN",
-        )
+        self.create_open_period(company)
 
         Account.objects.create(
             company=company,
@@ -159,6 +148,8 @@ class CreditNoteTests(BaseSalesTestCase):
             product=product,
             location=location,
             quantity=Decimal("100"),
+            average_cost=Decimal("100.0000"),
+            inventory_value=Decimal("10000.00"),
             min_stock=Decimal("0"),
         )
 
@@ -246,21 +237,9 @@ class CreditNoteTests(BaseSalesTestCase):
             name="Test Customer",
         )
 
-        fiscal_year = FiscalYear.objects.create(
-            company=company,
-            year=2026,
-            start_date=date(2026, 1, 1),
-            end_date=date(2026, 12, 31),
-            status="OPEN",
-        )
+        self.create_open_period(company)
 
-        Period.objects.create(
-            fiscal_year=fiscal_year,
-            month=11,
-            start_date=date(2026, 11, 1),
-            end_date=date(2026, 11, 30),
-            status="OPEN",
-        )
+        
 
         Account.objects.create(
             company=company,
@@ -350,21 +329,7 @@ class CreditNoteTests(BaseSalesTestCase):
             name="Test Customer",
         )
 
-        fiscal_year = FiscalYear.objects.create(
-            company=company,
-            year=2026,
-            start_date=date(2026, 1, 1),
-            end_date=date(2026, 12, 31),
-            status="OPEN",
-        )
-
-        Period.objects.create(
-            fiscal_year=fiscal_year,
-            month=11,
-            start_date=date(2026, 11, 1),
-            end_date=date(2026, 11, 30),
-            status="OPEN",
-        )
+        self.create_open_period(company)
 
         Account.objects.create(
             company=company,
@@ -427,6 +392,8 @@ class CreditNoteTests(BaseSalesTestCase):
             product=product,
             location=location,
             quantity=Decimal("100"),
+            average_cost=Decimal("100.0000"),
+            inventory_value=Decimal("10000.00"),
             min_stock=Decimal("0"),
         )
 
@@ -453,6 +420,25 @@ class CreditNoteTests(BaseSalesTestCase):
 
         sale.total_amount = Decimal("500")
         sale.save()
+
+
+        Account.objects.get_or_create(
+            company=company,
+            code="1.1.11",
+            defaults={
+                "name": "Merchandise Inventory",
+                "account_type": "ASSET",
+            },
+        )
+
+        Account.objects.get_or_create(
+            company=company,
+            code="5.1.01",
+            defaults={
+                "name": "Cost of Goods Sold",
+                "account_type": "EXPENSE",
+            },
+        )
 
         AccountingService.post_sale(
             sale
@@ -524,6 +510,8 @@ class CreditNoteTests(BaseSalesTestCase):
             product=product,
             location=location,
             quantity=Decimal("100"),
+            average_cost=Decimal("100.0000"),
+            inventory_value=Decimal("10000.00"),
             min_stock=Decimal("0"),
         )
 
@@ -858,6 +846,8 @@ class CreditNoteTests(BaseSalesTestCase):
             product=product,
             location=location,
             quantity=Decimal("10"),
+            average_cost=Decimal("100.0000"),
+            inventory_value=Decimal("1000.00"),
             min_stock=Decimal("0"),
         )
         sale = Sale.objects.create(
@@ -876,6 +866,25 @@ class CreditNoteTests(BaseSalesTestCase):
         inventory.integration.update_inventory_from_sale(sale)
         self.create_open_period(company)
         self.create_minimal_chart(company)
+
+        Account.objects.get_or_create(
+            company=company,
+            code="1.1.11",
+            defaults={
+                "name": "Merchandise Inventory",
+                "account_type": "ASSET",
+            },
+        )
+
+        Account.objects.get_or_create(
+            company=company,
+            code="5.1.01",
+            defaults={
+                "name": "Cost of Goods Sold",
+                "account_type": "EXPENSE",
+            },
+        )
+
         AccountingService.post_sale(sale)
 
         first_note = CreditNote.objects.create(
@@ -949,7 +958,7 @@ class CreditNoteTests(BaseSalesTestCase):
         self.assertEqual(reverse_entries.count(), 2)
         self.assertEqual(
             sorted(entry.total_debit for entry in reverse_entries),
-            [Decimal("400.00"), Decimal("600.00")],
+            [Decimal("800.00"), Decimal("1200.00")],
         )
         self.assertTrue(all(entry.is_balanced for entry in reverse_entries))
 
@@ -993,6 +1002,8 @@ class CreditNoteTests(BaseSalesTestCase):
             product=product_1,
             location=location,
             quantity=Decimal("100"),
+            average_cost=Decimal("100.0000"),
+            inventory_value=Decimal("10000.00"),
             min_stock=Decimal("0"),
         )
 
@@ -1001,6 +1012,8 @@ class CreditNoteTests(BaseSalesTestCase):
             product=product_2,
             location=location,
             quantity=Decimal("100"),
+            average_cost=Decimal("100.0000"),
+            inventory_value=Decimal("10000.00"),
             min_stock=Decimal("0"),
         )
 

@@ -10,16 +10,33 @@ from accounting.services import AccountingService
 
 class CreditNoteService:
     @staticmethod
+
     def reverse_customer_ledger(
         credit_note,
     ):
-        AccountMovement.objects.create(
+        return AccountMovement.objects.get_or_create(
             company=credit_note.company,
             customer=credit_note.customer,
-            movement_type="CREDIT",
-            amount=credit_note.total_amount,
-            description=f"Credit Note {credit_note.number}",
+            source_type=(
+                AccountMovement.SOURCE_CUSTOMER_CREDIT_NOTE
+            ),
+            document_number=credit_note.number,
+            defaults={
+                "movement_type": AccountMovement.CREDIT,
+                "amount": credit_note.total_amount,
+                "date": credit_note.date,
+                "description": (
+                    f"Credit Note {credit_note.number}"
+                ),
+                "reference": (
+                    f"credit-note:{credit_note.pk}"
+                ),
+            },
         )
+
+
+
+
 
     @staticmethod
     def reverse_journal_entry(

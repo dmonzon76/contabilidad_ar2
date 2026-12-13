@@ -33,12 +33,14 @@ class PPPInventoryIntegrationTest(TestCase):
             afip_category="RI",
         )
 
-        InventorySettings.objects.create(
+        InventorySettings.objects.update_or_create(
             company=self.company,
-            valuation_method="PPP",
-            allow_negative_stock=False,
-            cost_decimal_places=4,
-            is_active=True,
+            defaults={
+                "valuation_method": "PPP",
+                "allow_negative_stock": False,
+                "cost_decimal_places": 4,
+                "is_active": True,
+            },
         )
 
         self.location = Location.objects.create(
