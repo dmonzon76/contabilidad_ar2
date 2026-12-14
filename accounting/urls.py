@@ -1,6 +1,5 @@
 from django.urls import path
 
-# Accounts
 from accounting.views.account import (
     account_add_child,
     account_create,
@@ -12,33 +11,27 @@ from accounting.views.account import (
     period_lock,
     period_open,
 )
-
-# Balance Sheet
 from accounting.views.balance_sheet import balance_sheet_view
-
-# Dashboard + Fiscal Years
+from accounting.views.current_accounts import (
+    customer_account_detail,
+    customer_account_list,
+    supplier_account_detail,
+    supplier_account_list,
+)
 from accounting.views.dashboard import (
     accounting_dashboard,
     fiscal_year_close,
     fiscal_year_list,
     fiscal_year_open,
 )
-
-# NEW: Create Fiscal Year
 from accounting.views.fiscal_year_create import fiscal_year_create
-
-# Journal
 from accounting.views.journal import (
     journal_create,
     journal_detail,
     journal_edit,
     journal_list,
 )
-
-# Ledger
 from accounting.views.ledger import ledger_view
-
-# Trial Balance
 from accounting.views.trial_balance import trial_balance_view
 
 app_name = "accounting"
@@ -57,13 +50,33 @@ urlpatterns = [
     path("accounts/<int:account_id>/edit/", account_edit, name="account_edit"),
     path("accounts/<int:account_id>/delete/", account_delete, name="account_delete"),
     path("accounts/<int:parent_id>/add-child/", account_add_child, name="account_add_child"),
+    # Current Accounts
+    path(
+        "current-accounts/customers/",
+        customer_account_list,
+        name="customer_account_list",
+    ),
+    path(
+        "current-accounts/customers/<int:customer_id>/",
+        customer_account_detail,
+        name="customer_account_detail",
+
+    ),
+    path(
+        "current-accounts/suppliers/",
+        supplier_account_list,
+        name="supplier_account_list",
+    ),
+    path(
+        "current-accounts/suppliers/<int:supplier_id>/",
+        supplier_account_detail,
+        name="supplier_account_detail",
+    ),
     # Journal
     path("journal/", journal_list, name="journal_list"),
     path("journal/new/", journal_create, name="journal_create"),
-    path("journal/<int:entry_id>/edit/",journal_edit, name="journal_edit"),
-    path("journal/<int:entry_id>/",journal_detail, name="journal_detail"),
-
-
+    path("journal/<int:entry_id>/edit/", journal_edit, name="journal_edit"),
+    path("journal/<int:entry_id>/", journal_detail, name="journal_detail"),
     # Periods
     path("periods/", period_list, name="period_list"),
     path("periods/<int:period_id>/open/", period_open, name="period_open"),

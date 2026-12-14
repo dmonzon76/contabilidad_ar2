@@ -15,3 +15,5 @@ __all__ = [
 ]
 
 from .credit_note_item import CreditNoteItem
+from .document_sequence import DocumentSequence
+from .receipt import Receipt
