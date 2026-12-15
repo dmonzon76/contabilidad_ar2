@@ -1,6 +1,10 @@
 from django.urls import path
 
 from purchases.views.dashboard import purchases_dashboard
+from purchases.views.payment import (
+    PaymentCreateView,
+    PaymentListView,
+)
 from purchases.views.purchase import (
     PurchaseCreateView,
     PurchaseDeleteView,
@@ -36,5 +40,16 @@ urlpatterns = [
         "suppliers/<int:supplier_id>/tax/",
         supplier_tax_edit,
         name="supplier_tax_edit",
+    ),
+    # Payments
+    path(
+        "payments/",
+        PaymentListView.as_view(),
+        name="payment_list",
+    ),
+    path(
+        "payments/new/",
+        PaymentCreateView.as_view(),
+        name="payment_create",
     ),
 ]

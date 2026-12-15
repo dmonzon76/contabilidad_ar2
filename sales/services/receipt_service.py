@@ -1,6 +1,10 @@
 from django.apps import apps
 from django.db import transaction
 
+import company
+from accounting.models import AccountMovement
+from sales.forms import customer
+from sales.models import receipt
 from sales.services.receipt_number_service import (
     ReceiptNumberService,
 )
@@ -46,6 +50,18 @@ class ReceiptService:
             notes=notes,
             status=receipt_model.POSTED,
             created_by=created_by,
+        )
+
+        AccountMovement.objects.create(
+            company=company,
+            customer=customer,
+            source_type=AccountMovement.SOURCE_CUSTOMER_RECEIPT,
+            document_number=receipt.internal_number,
+            movement_type=AccountMovement.CREDIT,
+            amount=receipt.total_amount,
+            date=receipt.date,
+            description=f"Receipt {receipt.internal_number}",
+            reference=f"receipt:{receipt.pk}",
         )
 
         return receipt
