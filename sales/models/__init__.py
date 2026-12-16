@@ -11,9 +11,11 @@ __all__ = [
     "Sale",
     "SaleItem",
     "CreditNote",
-    "CreditNoteItem"
+    "CreditNoteItem",
+    "ReceiptAllocation"
 ]
 
 from .credit_note_item import CreditNoteItem
 from .document_sequence import DocumentSequence
 from .receipt import Receipt
+from .receipt_allocation import ReceiptAllocation

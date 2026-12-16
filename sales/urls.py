@@ -5,6 +5,7 @@ from sales.views.credit_note_detail import CreditNoteDetailView
 from sales.views.dashboard import sales_dashboard
 from sales.views.issue_credit_note import IssueCreditNoteView
 from sales.views.receipt import (
+    ReceiptAllocationView,
     ReceiptCreateView,
     ReceiptListView,
 )
@@ -60,6 +61,16 @@ urlpatterns = [
         "receipts/new/",
         ReceiptCreateView.as_view(),
         name="receipt_create",
+    ),
+    path(
+        "receipts/new/",
+        ReceiptCreateView.as_view(),
+        name="receipt_create",
+    ),
+    path(
+        "receipts/<int:pk>/allocate/",
+        ReceiptAllocationView.as_view(),
+        name="receipt_allocation",
     ),
     path(
         "<int:sale_id>/credit-notes/create/",

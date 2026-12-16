@@ -2,16 +2,26 @@ from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 
-from accounting.models import AccountingSettings
+from accounting.models import AccountingSettings, AccountMovement
 from accounting.models.account import Account
 from accounting.models.period import FiscalYear, Period
 from accounting.services import AccountingService
 from company.models import Company
 from fiscal.models import Tax
-from purchases.models import Purchase, PurchaseLine, PurchasePerception, PurchaseRetention
+from purchases.models import (
+    Payment,
+    PaymentAllocation,
+    Purchase,
+    PurchaseLine,
+    PurchasePerception,
+    PurchaseRetention,
+)
+from purchases.services.payment_allocation_service import PaymentAllocationService
 from suppliers.models import Supplier
 
 
@@ -373,3 +383,208 @@ class PurchaseModelTestCase(TestCase):
         self.assertContains(response, "renglones de la compra")
         self.assertContains(response, 'id="id_lines-0-description_error"')
         self.assertFalse(Purchase.objects.filter(invoice_number="0001-00001238").exists())
+
+class PaymentAllocationServiceTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.company = Company.objects.create(
+            name="Payment Allocation Test Company",
+        )
+
+        cls.supplier = Supplier.objects.create(
+            company=cls.company,
+            name="Allocation Test Supplier",
+        )
+
+        cls.user = get_user_model().objects.create_user(
+            username="payment_allocation_tester",
+            password="test_password_123",
+        )
+
+    def setUp(self):
+        self.purchase_number = 0
+        self.payment_number = 0
+
+    def create_purchase(self, amount, supplier=None, settlement_type=None):
+        self.purchase_number += 1
+
+        return Purchase.objects.create(
+            company=self.company,
+            supplier=supplier or self.supplier,
+            date=date(2026, 12, 16),
+            invoice_number=f"TEST-{self.purchase_number:06d}",
+            settlement_type=settlement_type or Purchase.SETTLEMENT_ACCOUNT,
+            total_amount=Decimal(str(amount)),
+        )
+
+    def create_payment(self, amount, supplier=None):
+        self.payment_number += 1
+
+        return Payment.objects.create(
+            company=self.company,
+            supplier=supplier or self.supplier,
+            point_of_sale="00001",
+            internal_number=self.payment_number,
+            date=date(2026, 12, 16),
+            total_amount=Decimal(str(amount)),
+            status=Payment.POSTED,
+            created_by=self.user,
+        )
+
+    def test_full_allocation(self):
+        purchase = self.create_purchase("1000.00")
+        payment = self.create_payment("1000.00")
+
+        allocation = PaymentAllocationService.allocate(
+            payment_id=payment.pk,
+            purchase_id=purchase.pk,
+            amount="1000.00",
+        )
+
+        self.assertEqual(allocation.amount, Decimal("1000.00"))
+
+        self.assertEqual(
+            PaymentAllocationService.get_purchase_pending_amount(purchase),
+            Decimal("0.00"),
+        )
+
+    def test_partial_allocation(self):
+        purchase = self.create_purchase("1000.00")
+        payment = self.create_payment("400.00")
+
+        PaymentAllocationService.allocate(
+            payment_id=payment.pk,
+            purchase_id=purchase.pk,
+            amount="400.00",
+        )
+
+        self.assertEqual(
+            PaymentAllocationService.get_purchase_pending_amount(purchase),
+            Decimal("600.00"),
+        )
+
+    def test_one_payment_multiple_purchases(self):
+        purchase1 = self.create_purchase("700.00")
+        purchase2 = self.create_purchase("500.00")
+        payment = self.create_payment("1000.00")
+
+        PaymentAllocationService.allocate(
+            payment_id=payment.pk,
+            purchase_id=purchase1.pk,
+            amount="700.00",
+        )
+
+        PaymentAllocationService.allocate(
+            payment_id=payment.pk,
+            purchase_id=purchase2.pk,
+            amount="300.00",
+        )
+
+        self.assertEqual(
+            PaymentAllocationService.get_payment_available_amount(payment),
+            Decimal("0.00"),
+        )
+
+        self.assertEqual(
+            PaymentAllocationService.get_purchase_pending_amount(purchase2),
+            Decimal("200.00"),
+        )
+
+    def test_multiple_payments_one_purchase(self):
+        purchase = self.create_purchase("1000.00")
+        payment1 = self.create_payment("400.00")
+        payment2 = self.create_payment("600.00")
+
+        for payment in (payment1, payment2):
+            PaymentAllocationService.allocate(
+                payment_id=payment.pk,
+                purchase_id=purchase.pk,
+                amount=payment.total_amount,
+            )
+
+        self.assertEqual(
+            PaymentAllocationService.get_purchase_pending_amount(purchase),
+            Decimal("0.00"),
+        )
+
+    def test_excessive_allocation_rejected(self):
+        purchase = self.create_purchase("1000.00")
+        payment = self.create_payment("400.00")
+
+        with self.assertRaises(ValidationError):
+            PaymentAllocationService.allocate(
+                payment_id=payment.pk,
+                purchase_id=purchase.pk,
+                amount="500.00",
+            )
+
+    def test_duplicate_allocation_rejected(self):
+        purchase = self.create_purchase("1000.00")
+        payment = self.create_payment("1000.00")
+
+        PaymentAllocationService.allocate(
+            payment_id=payment.pk,
+            purchase_id=purchase.pk,
+            amount="300.00",
+        )
+
+        with self.assertRaises(ValidationError):
+            PaymentAllocationService.allocate(
+                payment_id=payment.pk,
+                purchase_id=purchase.pk,
+                amount="200.00",
+            )
+
+        self.assertEqual(PaymentAllocation.objects.count(), 1)
+
+    def test_different_suppliers_rejected(self):
+        other_supplier = Supplier.objects.create(
+            company=self.company,
+            name="Another Allocation Supplier",
+        )
+
+        purchase = self.create_purchase(
+            "1000.00",
+            supplier=other_supplier,
+        )
+
+        payment = self.create_payment("1000.00")
+
+        with self.assertRaises(ValidationError):
+            PaymentAllocationService.allocate(
+                payment_id=payment.pk,
+                purchase_id=purchase.pk,
+                amount="500.00",
+            )
+
+    def test_cash_purchase_rejected(self):
+        purchase = self.create_purchase(
+            "1000.00",
+            settlement_type=Purchase.SETTLEMENT_CASH,
+        )
+
+        payment = self.create_payment("1000.00")
+
+        with self.assertRaises(ValidationError):
+            PaymentAllocationService.allocate(
+                payment_id=payment.pk,
+                purchase_id=purchase.pk,
+                amount="500.00",
+            )
+
+    def test_allocation_does_not_create_account_movements(self):
+        purchase = self.create_purchase("1000.00")
+        payment = self.create_payment("1000.00")
+
+        before = AccountMovement.objects.count()
+
+        PaymentAllocationService.allocate(
+            payment_id=payment.pk,
+            purchase_id=purchase.pk,
+            amount="1000.00",
+        )
+
+        self.assertEqual(
+            AccountMovement.objects.count(),
+            before,
+        )

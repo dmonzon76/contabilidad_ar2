@@ -18,10 +18,10 @@ class BaseSalesTestCase(TestCase):
             name="Test Company",
         )
 
-    def create_customer(self, company):
+    def create_customer(self, company, name="Test Customer"):
         return Customer.objects.create(
             company=company,
-            name="Test Customer",
+            name=name,
         )
 
     def create_open_period(self, company):
