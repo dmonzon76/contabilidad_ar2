@@ -60,7 +60,7 @@ class PurchaseWorkspaceView(DetailView):
         context["lines"] = purchase.lines.all()
         context["inventory_movements"] = purchase.inventory_movements.all()
         context["journal_entries"] = purchase.journal_entries.all()
-        context["cc_movements"] = purchase.accountmovement_set.all()
+        context["cc_movements"] = purchase.account_movements.all()
 
         return context
 

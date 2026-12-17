@@ -262,7 +262,7 @@
                             <h6>Supplier Ledger</h6>
 
                             <span class="badge bg-info">
-                                {{ purchase.accountmovement_set.count }}
+                               {{ purchase.account_movements.count }}
                             </span>
 
                         </div>
@@ -401,7 +401,7 @@
 
         <div class="card-body">
 
-            {% if purchase.accountmovement_set.all %}
+           {% if purchase.account_movements.all %}
 
             <table class="table table-striped">
 
@@ -418,7 +418,8 @@
 
                 <tbody>
 
-                    {% for mv in purchase.accountmovement_set.all %}
+                   {% for mv in purchase.account_movements.all %}
+
 
                     <tr>
 

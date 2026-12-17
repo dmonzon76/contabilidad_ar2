@@ -5,6 +5,7 @@ from purchases.views.payment import (
     PaymentCreateView,
     PaymentListView,
 )
+from purchases.views.payment_allocation import PaymentAllocationView
 from purchases.views.purchase import (
     PurchaseCreateView,
     PurchaseDeleteView,
@@ -46,6 +47,11 @@ urlpatterns = [
         "payments/",
         PaymentListView.as_view(),
         name="payment_list",
+    ),
+    path(
+        "payments/<int:pk>/allocate/",
+        PaymentAllocationView.as_view(),
+        name="payment_allocation",
     ),
     path(
         "payments/new/",
