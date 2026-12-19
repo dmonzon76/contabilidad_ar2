@@ -111,7 +111,8 @@ class CurrentAccountService:
 
         if search:
             customers = customers.filter(
-                Q(name__icontains=search)
+                Q(customer_number__icontains=search)
+                | Q(name__icontains=search)
                 | Q(tax_id__icontains=search)
             )
 

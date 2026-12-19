@@ -1,0 +1,340 @@
+{% extends "base.html" %}
+{% load l10n %}
+
+{% block title %}Register Receipt{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="erp-title-page mb-1">Register Receipt</h2>
+            <p class="text-muted mb-0">
+                Register a customer payment and allocate it to outstanding invoices
+            </p>
+        </div>
+
+        <a href="{% url 'accounting:customer_account_detail' customer.pk %}"
+           class="btn btn-outline-secondary">
+            Back to Customer Account
+        </a>
+    </div>
+
+    <!-- Customer information -->
+    <div class="erp-card p-3 mb-4">
+        <h5 class="mb-3">Customer Information</h5>
+
+        <div class="row g-3">
+            <div class="col-md-3">
+                <small class="text-muted">Customer Number</small>
+                <div class="fw-semibold">
+                    {{ customer.customer_number|default:"-" }}
+                </div>
+            </div>
+
+            <div class="col-md-5">
+                <small class="text-muted">Customer</small>
+                <div class="fw-semibold">{{ customer.name }}</div>
+            </div>
+
+            <div class="col-md-4">
+                <small class="text-muted">CUIT</small>
+                <div>{{ customer.tax_id }}</div>
+            </div>
+        </div>
+    </div>
+
+    <form method="post" id="customer-receipt-form">
+        {% csrf_token %}
+
+        {{ form.customer }}
+
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        {% if error %}
+            <div class="alert alert-danger" role="alert">
+                {{ error.messages|join:", " }}
+            </div>
+        {% endif %}
+
+        <!-- Receipt details -->
+        <div class="erp-card p-3 mb-4">
+            <h5 class="mb-3">Receipt Details</h5>
+
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label for="{{ form.date.id_for_label }}"
+                           class="form-label">
+                        Date
+                    </label>
+                    {{ form.date }}
+                    {{ form.date.errors }}
+                </div>
+
+                <div class="col-md-3">
+                    <label for="{{ form.payment_method.id_for_label }}"
+                           class="form-label">
+                        Payment Method
+                    </label>
+                    {{ form.payment_method }}
+                    {{ form.payment_method.errors }}
+                </div>
+
+                <div class="col-md-3">
+                    <label for="{{ form.total_amount.id_for_label }}"
+                           class="form-label">
+                        Receipt Amount
+                    </label>
+                    {{ form.total_amount }}
+                    {{ form.total_amount.errors }}
+                </div>
+
+                <div class="col-md-3">
+                    <label for="{{ form.notes.id_for_label }}"
+                           class="form-label">
+                        Notes
+                    </label>
+                    {{ form.notes }}
+                    {{ form.notes.errors }}
+                </div>
+            </div>
+        </div>
+
+        <!-- Outstanding invoices -->
+        <div class="erp-card p-3 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0">Outstanding Invoices</h5>
+                <span class="badge bg-primary">
+                    {{ rows|length }} invoices
+                </span>
+            </div>
+
+            {% if rows %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Invoice</th>
+                                <th>Date</th>
+                                <th class="text-end">Invoice Total</th>
+                                <th class="text-end">Pending Balance</th>
+                                <th class="text-end">Amount to Allocate</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for row in rows %}
+                                <tr>
+                                    <td class="fw-semibold">
+                                        {{ row.sale.number }}
+                                    </td>
+
+                                    <td>
+                                        {{ row.sale.date|date:"d/m/Y" }}
+                                    </td>
+
+                                    <td class="text-end">
+                                        {{ row.sale.total_amount|floatformat:2 }}
+                                    </td>
+
+                                    <td class="text-end fw-semibold">
+                                        {{ row.pending_amount|floatformat:2 }}
+                                    </td>
+
+                                    <td>
+                                        <label class="visually-hidden"
+                                               for="{{ row.field_name }}">
+                                            Amount for invoice {{ row.sale.number }}
+                                        </label>
+
+                                        <input
+                                            type="number"
+                                            id="{{ row.field_name }}"
+                                            name="{{ row.field_name }}"
+                                            value="{{ row.input_amount }}"
+                                            class="form-control form-control-sm text-end allocation-amount"
+                                            min="0"
+                                            max="{{ row.pending_amount|unlocalize }}"
+                                            step="0.01"
+                                            placeholder="0.00"
+                                            data-pending="{{ row.pending_amount|unlocalize }}"
+                                        >
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Allocation summary -->
+                <div class="row g-3 mt-3">
+                    <div class="col-md-4">
+                        <div class="erp-card p-3 h-100">
+                            <small class="text-muted">Receipt Amount</small>
+                            <h5 id="receipt-total-display" class="mb-0">
+                                0.00
+                            </h5>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="erp-card p-3 h-100">
+                            <small class="text-muted">Selected Allocation</small>
+                            <h5 id="selected-allocation" class="mb-0">
+                                0.00
+                            </h5>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="erp-card p-3 h-100">
+                            <small class="text-muted">Remaining Unallocated</small>
+                            <h5 id="remaining-allocation"
+                                class="text-primary mb-0">
+                                0.00
+                            </h5>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="allocation-validation"
+                     class="alert alert-danger mt-3 d-none"
+                     role="alert"
+                     aria-live="polite">
+                </div>
+
+                <div class="d-flex justify-content-end mt-4">
+                    <button type="submit"
+                            id="submit-receipt"
+                            class="btn btn-primary">
+                        Confirm Receipt
+                    </button>
+                </div>
+            {% else %}
+                <div class="alert alert-info mb-0">
+                    This customer has no outstanding invoices available
+                    for allocation.
+                </div>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const form = document.getElementById("customer-receipt-form");
+    const receiptInput = document.getElementById("id_total_amount");
+    const inputs = Array.from(
+        document.querySelectorAll(".allocation-amount")
+    );
+
+    const totalDisplay = document.getElementById("receipt-total-display");
+    const selectedDisplay = document.getElementById("selected-allocation");
+    const remainingDisplay = document.getElementById("remaining-allocation");
+    const validation = document.getElementById("allocation-validation");
+    const submitButton = document.getElementById("submit-receipt");
+
+    if (!form || !receiptInput || !submitButton) {
+        return;
+    }
+
+    const formatter = new Intl.NumberFormat("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+
+    function parseCents(value) {
+        const text = String(value || "").trim();
+
+        if (!/^\d+(\.\d{1,2})?$/.test(text)) {
+            return null;
+        }
+
+        const number = Number(text);
+
+        if (!Number.isFinite(number) || number > 999999999999) {
+            return null;
+        }
+
+        return Math.round(number * 100);
+    }
+
+    function formatCents(value) {
+        return formatter.format(value / 100);
+    }
+
+    function updateSummary() {
+        const receiptCents = parseCents(receiptInput.value);
+        let selectedCents = 0;
+        let error = "";
+
+        inputs.forEach(function (input) {
+            input.classList.remove("is-invalid");
+
+            if (!input.value.trim()) {
+                return;
+            }
+
+            const amount = parseCents(input.value);
+            const pending = parseCents(input.dataset.pending);
+
+            if (amount === null || pending === null) {
+                error = "Enter valid monetary amounts.";
+                input.classList.add("is-invalid");
+                return;
+            }
+
+            if (amount > pending) {
+                error = "An allocation exceeds the invoice pending balance.";
+                input.classList.add("is-invalid");
+            }
+
+            selectedCents += amount;
+        });
+
+        if (receiptCents === null || receiptCents <= 0) {
+            error = "Enter a valid receipt amount greater than zero.";
+        } else if (selectedCents > receiptCents) {
+            error = "Selected allocations exceed the receipt amount.";
+        } else if (selectedCents === 0 && !error) {
+            error = "Allocate an amount to at least one invoice.";
+        }
+
+        const remaining = receiptCents === null
+            ? 0
+            : receiptCents - selectedCents;
+
+        totalDisplay.textContent = formatCents(receiptCents || 0);
+        selectedDisplay.textContent = formatCents(selectedCents);
+        remainingDisplay.textContent = formatCents(remaining);
+
+        remainingDisplay.classList.toggle("text-danger", remaining < 0);
+        remainingDisplay.classList.toggle("text-primary", remaining >= 0);
+
+        validation.textContent = error;
+        validation.classList.toggle("d-none", !error);
+        submitButton.disabled = Boolean(error);
+
+        return !error;
+    }
+
+    receiptInput.addEventListener("input", updateSummary);
+
+    inputs.forEach(function (input) {
+        input.addEventListener("input", updateSummary);
+    });
+
+    form.addEventListener("submit", function (event) {
+        if (!updateSummary()) {
+            event.preventDefault();
+        }
+    });
+
+    updateSummary();
+});
+</script>
+{% endblock %}

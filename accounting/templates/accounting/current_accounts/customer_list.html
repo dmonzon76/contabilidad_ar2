@@ -2,6 +2,8 @@
 
 {% block content %}
 <div class="container-fluid">
+
+    <!-- Header -->
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
             <h2 class="erp-title-page mb-1">
@@ -13,7 +15,9 @@
         </div>
     </div>
 
+    <!-- Summary -->
     <div class="row g-3 mb-4">
+
         <div class="col-md-3">
             <div class="erp-card p-3 h-100">
                 <div class="text-muted small">
@@ -57,13 +61,17 @@
                 </div>
             </div>
         </div>
+
     </div>
 
+    <!-- Filters -->
     <div class="erp-card p-3 mb-4">
+
         <form method="get" class="row g-3 align-items-end">
+
             <div class="col-md-6">
                 <label for="customer-search" class="form-label">
-                    Search
+                    Search Customer
                 </label>
 
                 <input
@@ -72,7 +80,7 @@
                     name="q"
                     value="{{ search }}"
                     class="form-control"
-                    placeholder="Customer name or CUIT"
+                    placeholder="Customer number, name or CUIT"
                 >
             </div>
 
@@ -128,14 +136,21 @@
                     Clear
                 </a>
             </div>
+
         </form>
+
     </div>
 
+    <!-- Customer accounts -->
     <div class="erp-card p-3">
+
         <div class="table-responsive">
+
             <table class="table table-hover align-middle mb-0">
+
                 <thead>
                     <tr>
+                        <th>Customer Number</th>
                         <th>Customer</th>
                         <th>CUIT</th>
                         <th class="text-end">Debit</th>
@@ -143,32 +158,52 @@
                         <th class="text-end">Balance</th>
                         <th>Last Movement</th>
                         <th>Status</th>
+                        <th class="text-center">Actions</th>
                     </tr>
                 </thead>
 
                 <tbody>
+
                     {% for customer in customers %}
+
                         <tr>
+
+                            <!-- Customer number -->
                             <td class="fw-semibold">
-                                {{ customer.name }}
+                                {{ customer.customer_number|default:"-" }}
                             </td>
 
+                            <!-- Customer name -->
+                            <td>
+                                <a
+                                    href="{% url 'accounting:customer_account_detail' customer.id %}"
+                                    class="fw-semibold text-decoration-none"
+                                >
+                                    {{ customer.name }}
+                                </a>
+                            </td>
+
+                            <!-- CUIT -->
                             <td>
                                 {{ customer.tax_id }}
                             </td>
 
+                            <!-- Debit -->
                             <td class="text-end">
                                 {{ customer.total_debit|floatformat:2 }}
                             </td>
 
+                            <!-- Credit -->
                             <td class="text-end">
                                 {{ customer.total_credit|floatformat:2 }}
                             </td>
 
+                            <!-- Balance -->
                             <td class="text-end fw-semibold">
                                 {{ customer.balance|floatformat:2 }}
                             </td>
 
+                            <!-- Last movement -->
                             <td>
                                 {% if customer.last_movement_date %}
                                     {{ customer.last_movement_date|date:"d/m/Y" }}
@@ -179,6 +214,7 @@
                                 {% endif %}
                             </td>
 
+                            <!-- Status -->
                             <td>
                                 {% if customer.balance > 0 %}
                                     <span class="badge text-bg-danger">
@@ -194,35 +230,54 @@
                                     </span>
                                 {% endif %}
                             </td>
+
+                            <!-- Actions -->
+                            <td class="text-center">
+                                <a
+                                    href="{% url 'accounting:customer_account_detail' customer.id %}"
+                                    class="btn btn-sm btn-outline-primary"
+                                >
+                                    View Account
+                                </a>
+                            </td>
+
                         </tr>
+
                     {% empty %}
+
                         <tr>
                             <td
-                                colspan="7"
+                                colspan="9"
                                 class="text-center text-muted py-4"
                             >
                                 No customer current accounts found.
                             </td>
                         </tr>
+
                     {% endfor %}
+
                 </tbody>
+
             </table>
+
         </div>
 
+        <!-- Pagination -->
         {% if page.paginator.num_pages > 1 %}
+
             <nav
                 class="mt-4"
                 aria-label="Customer current account pages"
             >
+
                 <ul class="pagination justify-content-end mb-0">
-                    <li
-                        class="page-item
-                        {% if not page.has_previous %}disabled{% endif %}"
-                    >
+
+                    <li class="page-item {% if not page.has_previous %}disabled{% endif %}">
+
                         {% if page.has_previous %}
                             <a
                                 class="page-link"
-                                href="?q={{ search|urlencode }}&show={{ show }}&page={{ page.previous_page_number }}"
+                                href="?q={{ search|urlencode }}&amp;show={{ show|urlencode }}&amp;page={{ page.previous_page_number }}"
                             >
                                 Previous
                             </a>
@@ -231,6 +286,7 @@
                                 Previous
                             </span>
                         {% endif %}
+
                     </li>
 
                     <li class="page-item disabled">
@@ -240,14 +296,12 @@
                         </span>
                     </li>
 
-                    <li
-                        class="page-item
-                        {% if not page.has_next %}disabled{% endif %}"
-                    >
+                    <li class="page-item {% if not page.has_next %}disabled{% endif %}">
+
                         {% if page.has_next %}
                             <a
                                 class="page-link"
-                                href="?q={{ search|urlencode }}&show={{ show }}&page={{ page.next_page_number }}"
+                                href="?q={{ search|urlencode }}&amp;show={{ show|urlencode }}&amp;page={{ page.next_page_number }}"
                             >
                                 Next
                             </a>
@@ -256,10 +310,16 @@
                                 Next
                             </span>
                         {% endif %}
+
                     </li>
+
                 </ul>
+
             </nav>
+
         {% endif %}
+
     </div>
+
 </div>
 {% endblock %}

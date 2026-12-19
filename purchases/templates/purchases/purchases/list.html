@@ -18,7 +18,7 @@
                 <th>Supplier</th>
                 <th>Invoice</th>
                 <th>Total</th>
-                <th></th>
+                <th class="text-end">Actions</th>
             </tr>
         </thead>
 
@@ -29,7 +29,7 @@
                 <td>{{ p.supplier.name }}</td>
                 <td>{{ p.invoice_number }}</td>
                 <td>{{ p.total_amount }}</td>
-                <td>
+                <td class="text-end">
                     <a href="{% url 'purchases:purchase_workspace' p.id %}">View</a> |
                     <a href="{% url 'purchases:purchase_edit' p.id %}">Edit</a>
                 </td>

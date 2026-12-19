@@ -1,11 +1,11 @@
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, render
 
-from accounting.services.current_account_service import (
-    CurrentAccountService,
-)
+import accounting.services.current_account_service
+from accounting.models import AccountMovement
 from core.decorators import company_required
 from customers.models import Customer
+from sales.models.receipt_allocation import ReceiptAllocation
 from suppliers.models import Supplier
 
 
@@ -22,20 +22,21 @@ def customer_account_list(request):
         "",
     ).strip()
 
-    show = request.GET.get(
-        "show",
-        "all",
+    customers = accounting.services.current_account_service.CurrentAccountService.customer_accounts(
+        company,
+        search=search,
     )
 
     customer_id = request.GET.get("customer_id")
     if customer_id:
-        customer = get_object_or_404(Customer, id=customer_id)
-        customers = [customer]
-    else:
-        customers = CurrentAccountService.customer_accounts(
-            company,
-            search=search,
+        customers = customers.filter(
+            pk=customer_id,
         )
+
+    show = request.GET.get(
+        "show",
+        "all",
+    )
 
     if show == "pending":
         customers = customers.filter(
@@ -62,15 +63,15 @@ def customer_account_list(request):
     totals = {
         "customers": customers.count(),
         "debit": sum(
-            (customer.total_debit for customer in customers),
+            (getattr(customer, "total_debit", 0) for customer in customers),
             0,
         ),
         "credit": sum(
-            (customer.total_credit for customer in customers),
+            (getattr(customer, "total_credit", 0) for customer in customers),
             0,
         ),
         "balance": sum(
-            (customer.balance for customer in customers),
+            (getattr(customer, "balance", 0) for customer in customers),
             0,
         ),
     }
@@ -94,6 +95,7 @@ def customer_account_detail(
     request,
     customer_id,
 ):
+
     """
     Display the chronological current-account statement
     for one customer in the active company.
@@ -116,14 +118,14 @@ def customer_account_detail(
         "",
     ).strip()
 
-    statement = CurrentAccountService.customer_statement(
+    statement = accounting.services.current_account_service.CurrentAccountService.customer_statement(
         company,
         customer,
         date_from=date_from or None,
         date_to=date_to or None,
     )
 
-    balance = CurrentAccountService.customer_balance(
+    balance = accounting.services.current_account_service.CurrentAccountService.customer_balance(
         company,
         customer,
     )
@@ -150,6 +152,56 @@ def customer_account_detail(
         request.GET.get("page"),
     )
 
+    # Load receipt allocations for movements on the current page.
+    # This is display-only and does not change accounting balances.
+    receipt_ids = set()
+
+    for movement in page.object_list:
+        if movement.source_type == AccountMovement.SOURCE_CUSTOMER_RECEIPT and movement.reference.startswith(
+            "receipt:"
+        ):
+            try:
+                receipt_id = int(movement.reference.split(":", 1)[1])
+            except (ValueError, IndexError):
+                continue
+
+            receipt_ids.add(receipt_id)
+
+    allocations_by_receipt = {}
+
+    if receipt_ids:
+        receipt_allocations = (
+            ReceiptAllocation.objects.filter(
+                receipt_id__in=receipt_ids,
+                receipt__company=company,
+                receipt__customer=customer,
+            )
+            .select_related("sale", "receipt")
+            .order_by("created_at", "id")
+        )
+
+        for allocation in receipt_allocations:
+            allocations_by_receipt.setdefault(
+                allocation.receipt.pk,
+                [],
+            ).append(allocation)
+
+    for movement in page.object_list:
+        movement.receipt_allocations = []
+
+        if movement.source_type == AccountMovement.SOURCE_CUSTOMER_RECEIPT and movement.reference.startswith(
+            "receipt:"
+        ):
+            try:
+                receipt_id = int(movement.reference.split(":", 1)[1])
+            except (ValueError, IndexError):
+                continue
+
+            movement.receipt_allocations = allocations_by_receipt.get(
+                receipt_id,
+                [],
+            )
+
     return render(
         request,
         "accounting/current_accounts/customer_detail.html",
@@ -163,6 +215,7 @@ def customer_account_detail(
             "totals": totals,
         },
     )
+
 
 @company_required
 def supplier_account_list(request):
@@ -187,23 +240,29 @@ def supplier_account_list(request):
         )
         suppliers = [supplier]
     else:
-        suppliers = CurrentAccountService.supplier_accounts(
+        suppliers = accounting.services.current_account_service.CurrentAccountService.supplier_accounts(
             company,
             search=search,
         )
 
     if show == "pending":
-        suppliers = suppliers.filter(
-            balance__gt=0,
-        )
+        suppliers = [
+            item
+            for item in suppliers
+            if getattr(item, "balance", 0) > 0
+        ]
     elif show == "credit":
-        suppliers = suppliers.filter(
-            balance__lt=0,
-        )
+        suppliers = [
+            item
+            for item in suppliers
+            if getattr(item, "balance", 0) < 0
+        ]
     elif show == "settled":
-        suppliers = suppliers.filter(
-            balance=0,
-        )
+        suppliers = [
+            item
+            for item in suppliers
+            if getattr(item, "balance", 0) == 0
+        ]
 
     paginator = Paginator(
         suppliers,
@@ -215,17 +274,17 @@ def supplier_account_list(request):
     )
 
     totals = {
-        "suppliers": suppliers.count(),
+        "suppliers": len(suppliers),
         "debit": sum(
-            (item.total_debit for item in suppliers),
+            (getattr(item, "total_debit", 0) for item in suppliers),
             0,
         ),
         "credit": sum(
-            (item.total_credit for item in suppliers),
+            (getattr(item, "total_credit", 0) for item in suppliers),
             0,
         ),
         "balance": sum(
-            (item.balance for item in suppliers),
+            (getattr(item, "balance", 0) for item in suppliers),
             0,
         ),
     }
@@ -242,6 +301,7 @@ def supplier_account_list(request):
             "totals": totals,
         },
     )
+
 
 @company_required
 def supplier_account_detail(
@@ -266,14 +326,14 @@ def supplier_account_detail(
         "",
     ).strip()
 
-    statement = CurrentAccountService.supplier_statement(
+    statement = accounting.services.current_account_service.CurrentAccountService.supplier_statement(
         company,
         supplier,
         date_from=date_from or None,
         date_to=date_to or None,
     )
 
-    balance = CurrentAccountService.supplier_balance(
+    balance = accounting.services.current_account_service.CurrentAccountService.supplier_balance(
         company,
         supplier,
     )

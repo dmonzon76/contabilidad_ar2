@@ -9,22 +9,47 @@ class ReceiptForm(forms.ModelForm):
         self,
         *args,
         company_id=None,
+        customer_id=None,
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
 
-        self.fields["customer"].queryset = Customer.objects.none()
+        self.customer_id = customer_id
+
+        customers = Customer.objects.none()
 
         if company_id is not None:
-            self.fields["customer"].queryset = Customer.objects.filter(
+            customers = Customer.objects.filter(
                 company_id=company_id,
             ).order_by("name")
 
+        if customer_id is not None:
+            customers = customers.filter(
+                pk=customer_id,
+            )
+
+        self.fields["customer"].queryset = customers
+
+        if customer_id is not None:
+            self.fields["customer"].initial = customer_id
+            self.fields["customer"].widget = forms.HiddenInput()
+
         self.fields["date"].widget = forms.DateInput(
-            attrs={
-                "type": "date",
-            }
-        )
+        attrs={
+            "type": "date",
+            "class": "form-control",
+        },
+        format="%Y-%m-%d",
+    )
+        
+
+    def clean_customer(self):
+        customer = self.cleaned_data["customer"]
+
+        if self.customer_id is not None and customer.pk != self.customer_id:
+            raise forms.ValidationError("The selected customer cannot be changed.")
+
+        return customer
 
     class Meta:
         model = Receipt

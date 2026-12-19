@@ -1,17 +1,17 @@
 {% extends "base.html" %}
+{% load static l10n %}
 
 {% block title %}Receipt Allocation{% endblock %}
 
 {% block content %}
-
 <div class="container py-4">
 
+    <!-- Header -->
     <div class="d-flex justify-content-between align-items-center mb-4">
-
         <div>
             <h2 class="mb-1">Receipt Allocation</h2>
             <p class="text-muted mb-0">
-                Allocate customer payments to outstanding invoices
+                Distribute customer receipts across outstanding invoices
             </p>
         </div>
 
@@ -19,19 +19,15 @@
            class="btn btn-outline-secondary">
             Back to Receipts
         </a>
-
     </div>
 
     <!-- Receipt information -->
-
     <div class="card mb-4">
-
         <div class="card-header">
             <strong>Receipt Information</strong>
         </div>
 
         <div class="card-body">
-
             <div class="row g-3">
 
                 <div class="col-md-3">
@@ -65,122 +61,213 @@
                 </div>
 
             </div>
-
         </div>
-
     </div>
 
     <!-- Amount summary -->
-
     <div class="row g-3 mb-4">
 
         <div class="col-md-4">
-
             <div class="card h-100">
                 <div class="card-body">
-                    <small class="text-muted">
-                        Receipt Total
-                    </small>
+                    <small class="text-muted">Receipt Total</small>
                     <h4 class="mb-0">
                         {{ receipt.total_amount|floatformat:2 }}
                     </h4>
                 </div>
             </div>
-
         </div>
 
         <div class="col-md-4">
-
             <div class="card h-100">
                 <div class="card-body">
-                    <small class="text-muted">
-                        Allocated Amount
-                    </small>
+                    <small class="text-muted">Previously Allocated</small>
                     <h4 class="mb-0">
                         {{ allocated_amount|floatformat:2 }}
                     </h4>
                 </div>
             </div>
-
         </div>
 
         <div class="col-md-4">
-
             <div class="card border-primary h-100">
                 <div class="card-body">
-                    <small class="text-muted">
-                        Available Amount
-                    </small>
+                    <small class="text-muted">Available Amount</small>
                     <h4 class="text-primary mb-0">
                         {{ available_amount|floatformat:2 }}
                     </h4>
                 </div>
             </div>
-
         </div>
 
     </div>
 
-    <!-- New allocation -->
-
+    <!-- Multiple invoice allocation -->
     <div class="card mb-4">
 
-        <div class="card-header">
-            <strong>New Allocation</strong>
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>Outstanding Invoices</strong>
+
+            <span class="badge bg-primary">
+                {{ rows|length }} available
+            </span>
         </div>
 
         <div class="card-body">
 
+            {% if error %}
+                <div class="alert alert-danger" role="alert">
+                    {{ error.messages|join:", " }}
+                </div>
+            {% endif %}
+
             {% if available_amount > 0 %}
 
-                <form method="post">
+                {% if rows %}
 
-                    {% csrf_token %}
+                    <form method="post"
+                          id="receipt-allocation-form"
+                          data-available="{{ available_amount|unlocalize }}">
 
-                    {% if form.non_field_errors %}
-                        <div class="alert alert-danger">
-                            {{ form.non_field_errors }}
+                        {% csrf_token %}
+
+                        <div class="table-responsive">
+
+                            <table class="table table-hover align-middle">
+
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Invoice</th>
+                                        <th>Date</th>
+                                        <th class="text-end">Invoice Total</th>
+                                        <th class="text-end">Pending Balance</th>
+                                        <th class="text-end" style="min-width: 170px;">
+                                            Amount to Allocate
+                                        </th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    {% for row in rows %}
+                                        <tr>
+
+                                            <td class="fw-semibold">
+                                                {{ row.sale.number }}
+                                            </td>
+
+                                            <td>
+                                                {{ row.sale.date|date:"d/m/Y" }}
+                                            </td>
+
+                                            <td class="text-end">
+                                                {{ row.sale.total_amount|floatformat:2 }}
+                                            </td>
+
+                                            <td class="text-end fw-semibold">
+                                                {{ row.pending_amount|floatformat:2 }}
+                                            </td>
+
+                                            <td>
+                                                <label class="visually-hidden"
+                                                       for="{{ row.field_name }}">
+                                                    Amount for invoice {{ row.sale.number }}
+                                                </label>
+
+                                                <input
+                                                    type="number"
+                                                    name="{{ row.field_name }}"
+                                                    id="{{ row.field_name }}"
+                                                    class="form-control form-control-sm text-end allocation-amount"
+                                                    value="{{ row.input_amount }}"
+                                                    min="0"
+                                                    max="{{ row.pending_amount|unlocalize }}"
+                                                    step="0.01"
+                                                    placeholder="0.00"
+                                                    data-pending="{{ row.pending_amount|unlocalize }}"
+                                                >
+                                            </td>
+
+                                        </tr>
+                                    {% endfor %}
+
+                                </tbody>
+
+                            </table>
+
                         </div>
-                    {% endif %}
 
-                    <div class="row g-3 align-items-end">
+                        <!-- Distribution summary -->
+                        <div class="row g-3 mt-3">
 
-                        <div class="col-md-6">
+                            <div class="col-md-4">
+                                <div class="card bg-light h-100">
+                                    <div class="card-body">
+                                        <small class="text-muted">
+                                            Available to Distribute
+                                        </small>
+                                        <h5 class="mb-0">
+                                            {{ available_amount|floatformat:2 }}
+                                        </h5>
+                                    </div>
+                                </div>
+                            </div>
 
-                            <label class="form-label">
-                                Invoice
-                            </label>
+                            <div class="col-md-4">
+                                <div class="card bg-light h-100">
+                                    <div class="card-body">
+                                        <small class="text-muted">
+                                            Selected Allocation
+                                        </small>
+                                        <h5 id="selected-allocation" class="mb-0">
+                                            0.00
+                                        </h5>
+                                    </div>
+                                </div>
+                            </div>
 
-                            {{ form.sale }}
-
-                            {{ form.sale.errors }}
+                            <div class="col-md-4">
+                                <div class="card border-primary h-100">
+                                    <div class="card-body">
+                                        <small class="text-muted">
+                                            Remaining Unallocated
+                                        </small>
+                                        <h5 id="remaining-allocation"
+                                            class="text-primary mb-0">
+                                            {{ available_amount|floatformat:2 }}
+                                        </h5>
+                                    </div>
+                                </div>
+                            </div>
 
                         </div>
 
-                        <div class="col-md-3">
-
-                            <label class="form-label">
-                                Amount
-                            </label>
-
-                            {{ form.amount }}
-
-                            {{ form.amount.errors }}
-
+                        <div id="allocation-validation"
+                             class="alert alert-danger mt-3 d-none"
+                             role="alert"
+                             aria-live="polite">
                         </div>
 
-                        <div class="col-md-3">
+                        <div class="d-flex justify-content-end mt-4">
 
                             <button type="submit"
-                                    class="btn btn-primary w-100">
-                                Allocate
+                                    id="submit-allocation"
+                                    class="btn btn-primary">
+                                Confirm Allocation
                             </button>
 
                         </div>
 
+                    </form>
+
+                {% else %}
+
+                    <div class="alert alert-info mb-0">
+                        There are no outstanding invoices available
+                        for this receipt.
                     </div>
 
-                </form>
+                {% endif %}
 
             {% else %}
 
@@ -191,11 +278,9 @@
             {% endif %}
 
         </div>
-
     </div>
 
-    <!-- Allocations history -->
-
+    <!-- Allocation history -->
     <div class="card">
 
         <div class="card-header">
@@ -209,14 +294,13 @@
                 <table class="table table-hover mb-0">
 
                     <thead class="table-light">
-
                         <tr>
                             <th>Invoice</th>
-                            <th>Date</th>
+                            <th>Invoice Date</th>
+                            <th>Allocation Date</th>
                             <th class="text-end">Invoice Total</th>
                             <th class="text-end">Allocated</th>
                         </tr>
-
                     </thead>
 
                     <tbody>
@@ -224,13 +308,14 @@
                         {% for allocation in allocations %}
 
                             <tr>
-
-                                <td>
-                                    {{ allocation.sale.number }}
-                                </td>
+                                <td>{{ allocation.sale.number }}</td>
 
                                 <td>
                                     {{ allocation.sale.date|date:"d/m/Y" }}
+                                </td>
+
+                                <td>
+                                    {{ allocation.created_at|date:"d/m/Y H:i" }}
                                 </td>
 
                                 <td class="text-end">
@@ -240,13 +325,12 @@
                                 <td class="text-end fw-bold">
                                     {{ allocation.amount|floatformat:2 }}
                                 </td>
-
                             </tr>
 
                         {% empty %}
 
                             <tr>
-                                <td colspan="4"
+                                <td colspan="5"
                                     class="text-center text-muted py-4">
                                     No allocations registered.
                                 </td>
@@ -261,9 +345,10 @@
             </div>
 
         </div>
-
     </div>
 
 </div>
+
+<script src="{% static 'sales/js/receipt_allocation.js' %}" defer></script>
 
 {% endblock %}

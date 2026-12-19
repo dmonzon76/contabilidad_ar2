@@ -588,3 +588,254 @@ class PaymentAllocationServiceTests(TestCase):
             AccountMovement.objects.count(),
             before,
         )
+    def test_allocate_many_multiple_purchases(self):
+        purchase1 = self.create_purchase("700.00")
+        purchase2 = self.create_purchase("500.00")
+        purchase3 = self.create_purchase("300.00")
+
+        payment = self.create_payment("1200.00")
+
+        allocations = PaymentAllocationService.allocate_many(
+            payment_id=payment.pk,
+            allocations=[
+                {"purchase_id": purchase1.pk, "amount": "700.00"},
+                {"purchase_id": purchase2.pk, "amount": "300.00"},
+                {"purchase_id": purchase3.pk, "amount": "200.00"},
+            ],
+        )
+
+        self.assertEqual(len(allocations), 3)
+
+        self.assertEqual(
+            PaymentAllocationService.get_payment_available_amount(payment),
+            Decimal("0.00"),
+        )
+
+        self.assertEqual(
+            PaymentAllocationService.get_purchase_pending_amount(purchase2),
+            Decimal("200.00"),
+        )
+
+    def test_allocate_many_remaining_balance(self):
+        purchase1 = self.create_purchase("1000.00")
+        purchase2 = self.create_purchase("800.00")
+
+        payment = self.create_payment("2000.00")
+
+        PaymentAllocationService.allocate_many(
+            payment_id=payment.pk,
+            allocations=[
+                {"purchase_id": purchase1.pk, "amount": "400.00"},
+                {"purchase_id": purchase2.pk, "amount": "300.00"},
+            ],
+        )
+
+        self.assertEqual(
+            PaymentAllocationService.get_payment_available_amount(payment),
+            Decimal("1300.00"),
+        )
+
+        self.assertEqual(
+            PaymentAllocationService.get_purchase_pending_amount(purchase1),
+            Decimal("600.00"),
+        )
+
+    def test_allocate_many_exceeds_payment_balance(self):
+        purchase1 = self.create_purchase("1000.00")
+        purchase2 = self.create_purchase("1000.00")
+
+        payment = self.create_payment("500.00")
+
+        with self.assertRaises(ValidationError):
+            PaymentAllocationService.allocate_many(
+                payment_id=payment.pk,
+                allocations=[
+                    {"purchase_id": purchase1.pk, "amount": "300.00"},
+                    {"purchase_id": purchase2.pk, "amount": "300.00"},
+                ],
+            )
+
+        self.assertEqual(PaymentAllocation.objects.count(), 0)
+
+    def test_allocate_many_exceeds_purchase_balance(self):
+        purchase1 = self.create_purchase("1000.00")
+        purchase2 = self.create_purchase("200.00")
+
+        payment = self.create_payment("1500.00")
+
+        with self.assertRaises(ValidationError):
+            PaymentAllocationService.allocate_many(
+                payment_id=payment.pk,
+                allocations=[
+                    {"purchase_id": purchase1.pk, "amount": "500.00"},
+                    {"purchase_id": purchase2.pk, "amount": "300.00"},
+                ],
+            )
+
+        self.assertEqual(PaymentAllocation.objects.count(), 0)
+
+    def test_allocate_many_rejects_other_supplier(self):
+        other_supplier = Supplier.objects.create(
+            company=self.company,
+            name="Different Supplier",
+            tax_id="30-33333333-9",
+        )
+
+        purchase1 = self.create_purchase("500.00")
+        purchase2 = self.create_purchase(
+            "500.00",
+            supplier=other_supplier,
+        )
+
+        payment = self.create_payment("1000.00")
+
+        with self.assertRaises(ValidationError):
+            PaymentAllocationService.allocate_many(
+                payment_id=payment.pk,
+                allocations=[
+                    {"purchase_id": purchase1.pk, "amount": "200.00"},
+                    {"purchase_id": purchase2.pk, "amount": "200.00"},
+                ],
+            )
+
+        self.assertEqual(PaymentAllocation.objects.count(), 0)
+
+    def test_allocate_many_rejects_cash_purchase(self):
+        purchase1 = self.create_purchase("500.00")
+        purchase2 = self.create_purchase(
+            "500.00",
+            settlement_type=Purchase.SETTLEMENT_CASH,
+        )
+
+        payment = self.create_payment("1000.00")
+
+        with self.assertRaises(ValidationError):
+            PaymentAllocationService.allocate_many(
+                payment_id=payment.pk,
+                allocations=[
+                    {"purchase_id": purchase1.pk, "amount": "200.00"},
+                    {"purchase_id": purchase2.pk, "amount": "200.00"},
+                ],
+            )
+
+        self.assertEqual(PaymentAllocation.objects.count(), 0)
+
+    def test_allocate_many_rejects_inactive_purchase(self):
+        purchase1 = self.create_purchase("500.00")
+        purchase2 = self.create_purchase("500.00")
+
+        purchase2.is_active = False
+        purchase2.save(update_fields=["is_active"])
+
+        payment = self.create_payment("1000.00")
+
+        with self.assertRaises(ValidationError):
+            PaymentAllocationService.allocate_many(
+                payment_id=payment.pk,
+                allocations=[
+                    {"purchase_id": purchase1.pk, "amount": "200.00"},
+                    {"purchase_id": purchase2.pk, "amount": "200.00"},
+                ],
+            )
+
+        self.assertEqual(PaymentAllocation.objects.count(), 0)
+
+    def test_allocate_many_rejects_other_company(self):
+        other_company = Company.objects.create(
+            name="Other Payment Test Company",
+            tax_id="30-99999999-7",
+        )
+
+        other_supplier = Supplier.objects.create(
+            company=other_company,
+            name="Other Company Supplier",
+            tax_id="30-88888888-6",
+        )
+
+        purchase1 = self.create_purchase("500.00")
+
+        purchase2 = Purchase.objects.create(
+            company=other_company,
+            supplier=other_supplier,
+            date=date(2026, 12, 16),
+            invoice_number="OTHER-000001",
+            settlement_type=Purchase.SETTLEMENT_ACCOUNT,
+            total_amount=Decimal("500.00"),
+        )
+
+        payment = self.create_payment("1000.00")
+
+        with self.assertRaises(ValidationError):
+            PaymentAllocationService.allocate_many(
+                payment_id=payment.pk,
+                allocations=[
+                    {"purchase_id": purchase1.pk, "amount": "200.00"},
+                    {"purchase_id": purchase2.pk, "amount": "200.00"},
+                ],
+            )
+
+        self.assertEqual(PaymentAllocation.objects.count(), 0)
+
+    def test_allocate_many_rolls_back_on_creation_failure(self):
+        purchase1 = self.create_purchase("500.00")
+        purchase2 = self.create_purchase("500.00")
+
+        payment = self.create_payment("1000.00")
+
+        original_create = PaymentAllocation.objects.create
+        calls = 0
+
+        def create_with_failure(**kwargs):
+            nonlocal calls
+
+            calls += 1
+
+            if calls == 2:
+                raise ValidationError(
+                    "Simulated allocation creation failure."
+                )
+
+            return original_create(**kwargs)
+
+        with patch.object(
+            PaymentAllocation.objects,
+            "create",
+            side_effect=create_with_failure,
+        ):
+            with self.assertRaises(ValidationError):
+                PaymentAllocationService.allocate_many(
+                    payment_id=payment.pk,
+                    allocations=[
+                        {"purchase_id": purchase1.pk, "amount": "300.00"},
+                        {"purchase_id": purchase2.pk, "amount": "300.00"},
+                    ],
+                )
+
+        self.assertEqual(calls, 2)
+        self.assertEqual(PaymentAllocation.objects.count(), 0)
+
+        self.assertEqual(
+            PaymentAllocationService.get_payment_available_amount(payment),
+            Decimal("1000.00"),
+        )
+
+    def test_allocate_many_does_not_create_account_movements(self):
+        purchase1 = self.create_purchase("500.00")
+        purchase2 = self.create_purchase("500.00")
+
+        payment = self.create_payment("1000.00")
+
+        before = AccountMovement.objects.count()
+
+        PaymentAllocationService.allocate_many(
+            payment_id=payment.pk,
+            allocations=[
+                {"purchase_id": purchase1.pk, "amount": "400.00"},
+                {"purchase_id": purchase2.pk, "amount": "300.00"},
+            ],
+        )
+
+        self.assertEqual(
+            AccountMovement.objects.count(),
+            before,
+        )

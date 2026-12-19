@@ -49,7 +49,7 @@
                 </div>
 
                 <div class="col-md-3">
-                    <small class="text-muted">Date</small>
+                    <small class="text-muted">Payment Date</small>
                     <div>
                         {{ payment.date|date:"d/m/Y" }}
                     </div>
@@ -58,9 +58,21 @@
                 <div class="col-md-3">
                     <small class="text-muted">Status</small>
                     <div>
-                        <span class="badge bg-success">
+                        {% if payment.status == "POSTED" %}
+                            <span class="badge bg-success">
+                                Posted
+                            </span>
+                        {% elif payment.status == "DRAFT" %}
+                            <span class="badge bg-secondary">
+                                Draft
+                            </span>
+                        {% elif payment.status == "VOID" %}
+                            <span class="badge bg-danger">
+                                Void
+                            </span>
+                        {% else %}
                             {{ payment.status }}
-                        </span>
+                        {% endif %}
                     </div>
                 </div>
 
@@ -207,12 +219,13 @@
 
             <div class="table-responsive">
 
-                <table class="table table-hover mb-0">
+                <table class="table table-hover align-middle mb-0">
 
                     <thead class="table-light">
                         <tr>
                             <th>Purchase Invoice</th>
-                            <th>Date</th>
+                            <th>Invoice Date</th>
+                            <th>Allocation Date</th>
                             <th class="text-end">Invoice Total</th>
                             <th class="text-end">Allocated</th>
                         </tr>
@@ -224,7 +237,7 @@
 
                             <tr>
 
-                                <td>
+                                <td class="fw-semibold">
                                     {{ allocation.purchase.invoice_number }}
                                 </td>
 
@@ -232,11 +245,15 @@
                                     {{ allocation.purchase.date|date:"d/m/Y" }}
                                 </td>
 
+                                <td>
+                                    {{ allocation.created_at|date:"d/m/Y H:i" }}
+                                </td>
+
                                 <td class="text-end">
                                     {{ allocation.purchase.total_amount|floatformat:2 }}
                                 </td>
 
-                                <td class="text-end fw-bold">
+                                <td class="text-end fw-bold text-primary">
                                     {{ allocation.amount|floatformat:2 }}
                                 </td>
 
@@ -245,7 +262,7 @@
                         {% empty %}
 
                             <tr>
-                                <td colspan="4"
+                                <td colspan="5"
                                     class="text-center text-muted py-4">
                                     No allocations registered.
                                 </td>
