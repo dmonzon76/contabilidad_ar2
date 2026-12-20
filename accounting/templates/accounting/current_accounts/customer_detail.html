@@ -250,7 +250,51 @@
                                 </th>
                             </tr>
                         </thead>
+                        {% if movement.payment_allocations %}
 
+        <tr class="table-light">
+            <td></td>
+
+            <td colspan="5">
+                <div class="small fw-semibold mb-2">
+                    Payment Allocations
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead>
+                            <tr>
+                                <th>Purchase Invoice</th>
+                                <th>Invoice Date</th>
+                                <th class="text-end">
+                                    Allocated Amount
+                                </th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for allocation in movement.payment_allocations %}
+                                <tr>
+                                    <td>
+                                        {{ allocation.purchase.invoice_number }}
+                                    </td>
+
+                                    <td>
+                                        {{ allocation.purchase.date|date:"d/m/Y" }}
+                                    </td>
+
+                                    <td class="text-end">
+                                        {{ allocation.amount|floatformat:2 }}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </td>
+        </tr>
+
+    {% endif %}        
                         <tbody>
                             {% for allocation in movement.receipt_allocations %}
                                 <tr>

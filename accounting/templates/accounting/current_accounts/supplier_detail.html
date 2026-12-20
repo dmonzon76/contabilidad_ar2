@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+
+{% block title %}Supplier Current Account{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="erp-title-page mb-1">
+                Supplier Current Account
+            </h2>
+            <p class="text-muted mb-0">
+                {{ company.name }}
+            </p>
+        </div>
+
+        <div class="d-flex gap-2">
+            <a
+                href="{% url 'purchases:supplier_payment_create' supplier.pk %}"
+                class="btn btn-primary"
+            >
+                Register Payment
+            </a>
+
+            <a
+                href="{% url 'accounting:supplier_account_list' %}"
+                class="btn btn-outline-secondary"
+            >
+                Back to Suppliers
+            </a>
+        </div>
+    </div>
+
+    <!-- Supplier information -->
+    <div class="erp-card p-3 mb-4">
+        <h5 class="mb-3">Supplier Information</h5>
+
+        <div class="row g-3">
+
+            <div class="col-md-5">
+                <small class="text-muted">Supplier</small>
+                <div class="fw-semibold">
+                    {{ supplier.name }}
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <small class="text-muted">CUIT</small>
+                <div>
+                    {{ supplier.tax_id }}
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <small class="text-muted">Account Status</small>
+                <div>
+                    {% if totals.balance > 0 %}
+                        <span class="badge text-bg-danger">
+                            Pending
+                        </span>
+                    {% elif totals.balance < 0 %}
+                        <span class="badge text-bg-info">
+                            Credit
+                        </span>
+                    {% else %}
+                        <span class="badge text-bg-success">
+                            Settled
+                        </span>
+                    {% endif %}
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Account summary -->
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-3">
+            <div class="erp-card p-3 h-100">
+                <small class="text-muted">Total Debit</small>
+                <h4 class="text-danger mb-0">
+                    {{ totals.debit|floatformat:2 }}
+                </h4>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="erp-card p-3 h-100">
+                <small class="text-muted">Total Credit</small>
+                <h4 class="text-success mb-0">
+                    {{ totals.credit|floatformat:2 }}
+                </h4>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="erp-card p-3 h-100">
+                <small class="text-muted">Current Balance</small>
+                <h4 class="mb-0">
+                    {{ totals.balance|floatformat:2 }}
+                </h4>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="erp-card p-3 h-100">
+                <small class="text-muted">Movements</small>
+                <h4 class="mb-0">
+                    {{ totals.movements }}
+                </h4>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Date filters -->
+    <div class="erp-card p-3 mb-4">
+
+        <form method="get" class="row g-3 align-items-end">
+
+            <div class="col-md-4">
+                <label for="date-from" class="form-label">
+                    From Date
+                </label>
+
+                <input
+                    type="date"
+                    id="date-from"
+                    name="date_from"
+                    value="{{ date_from }}"
+                    class="form-control"
+                >
+            </div>
+
+            <div class="col-md-4">
+                <label for="date-to" class="form-label">
+                    To Date
+                </label>
+
+                <input
+                    type="date"
+                    id="date-to"
+                    name="date_to"
+                    value="{{ date_to }}"
+                    class="form-control"
+                >
+            </div>
+
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-primary">
+                    Apply Filters
+                </button>
+
+                <a
+                    href="{% url 'accounting:supplier_account_detail' supplier.pk %}"
+                    class="btn btn-outline-secondary"
+                >
+                    Clear
+                </a>
+            </div>
+
+        </form>
+
+    </div>
+
+    <!-- Account movements -->
+    <div class="erp-card p-3">
+
+        <h5 class="mb-3">Account Movements</h5>
+
+        <div class="table-responsive">
+
+            <table class="table table-hover align-middle mb-0">
+
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Document</th>
+                        <th>Description</th>
+                        <th class="text-end">Debit</th>
+                        <th class="text-end">Credit</th>
+                        <th class="text-end">Balance</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for movement in movements %}
+
+                        <tr>
+                            <td>
+                                {{ movement.date|date:"d/m/Y" }}
+                            </td>
+
+                            <td class="fw-semibold">
+                                {{ movement.document_number|default:"-" }}
+                            </td>
+
+                            <td>
+                                {{ movement.description|default:"-" }}
+                            </td>
+
+                            <td class="text-end">
+                                {{ movement.debit|floatformat:2 }}
+                            </td>
+
+                            <td class="text-end">
+                                {{ movement.credit|floatformat:2 }}
+                            </td>
+
+                            <td class="text-end fw-semibold">
+                                {{ movement.running_balance|floatformat:2 }}
+                            </td>
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td
+                                colspan="6"
+                                class="text-center text-muted py-4"
+                            >
+                                No account movements found.
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <!-- Pagination -->
+        {% if page.paginator.num_pages > 1 %}
+
+            <nav class="mt-4" aria-label="Supplier account movement pages">
+
+                <ul class="pagination justify-content-end mb-0">
+
+                    {% if page.has_previous %}
+                        <li class="page-item">
+                            <a
+                                class="page-link"
+                                href="?date_from={{ date_from|urlencode }}&amp;date_to={{ date_to|urlencode }}&amp;page={{ page.previous_page_number }}"
+                            >
+                                Previous
+                            </a>
+                        </li>
+                    {% endif %}
+
+                    <li class="page-item disabled">
+                        <span class="page-link">
+                            Page {{ page.number }}
+                            of {{ page.paginator.num_pages }}
+                        </span>
+                    </li>
+
+                    {% if page.has_next %}
+                        <li class="page-item">
+                            <a
+                                class="page-link"
+                                href="?date_from={{ date_from|urlencode }}&amp;date_to={{ date_to|urlencode }}&amp;page={{ page.next_page_number }}"
+                            >
+                                Next
+                            </a>
+                        </li>
+                    {% endif %}
+
+                </ul>
+
+            </nav>
+
+        {% endif %}
+
+    </div>
+
+</div>
+{% endblock %}

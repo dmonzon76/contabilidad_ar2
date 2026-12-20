@@ -5,7 +5,9 @@ import accounting.services.current_account_service
 from accounting.models import AccountMovement
 from core.decorators import company_required
 from customers.models import Customer
+from purchases.models.payment_allocation import PaymentAllocation
 from sales.models.receipt_allocation import ReceiptAllocation
+from suppliers.forms import supplier
 from suppliers.models import Supplier
 
 
@@ -59,7 +61,66 @@ def customer_account_list(request):
     page = paginator.get_page(
         request.GET.get("page"),
     )
+        # Load payment allocations for movements on the current page.
+    # Display-only: accounting balances remain unchanged.
 
+    payment_ids = set()
+
+    for movement in page.object_list:
+        if (
+            movement.source_type
+            == AccountMovement.SOURCE_SUPPLIER_PAYMENT
+            and movement.reference.startswith("payment:")
+        ):
+            try:
+                payment_id = int(
+                    movement.reference.split(":", 1)[1]
+                )
+            except (ValueError, IndexError):
+                continue
+
+            payment_ids.add(payment_id)
+
+    allocations_by_payment = {}
+
+    if payment_ids:
+        payment_allocations = (
+            PaymentAllocation.objects.filter(
+                payment_id__in=payment_ids,
+                payment__company=company,
+                payment__supplier=supplier,
+            )
+            .select_related("purchase")
+            .order_by("created_at", "id")
+        )
+
+        for allocation in payment_allocations:
+            allocations_by_payment.setdefault(
+                allocation.payment_id,
+                [],
+            ).append(allocation)
+
+        for movement in page.object_list:
+            movement.payment_allocations = []
+
+            if (
+                movement.source_type
+                == AccountMovement.SOURCE_SUPPLIER_PAYMENT
+                and movement.reference.startswith("payment:")
+            ):
+                try:
+                    payment_id = int(
+                        movement.reference.split(":", 1)[1]
+                    )
+                except (ValueError, IndexError):
+                    continue
+
+                movement.payment_allocations = (
+                    allocations_by_payment.get(
+                        payment_id,
+                        [],
+                    )
+                )
     totals = {
         "customers": customers.count(),
         "debit": sum(

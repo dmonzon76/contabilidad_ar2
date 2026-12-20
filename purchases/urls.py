@@ -20,6 +20,7 @@ from purchases.views.supplier import (
     supplier_list,
     supplier_tax_edit,
 )
+from purchases.views.supplier_payment import SupplierPaymentCreateView
 
 app_name = "purchases"
 
@@ -57,5 +58,10 @@ urlpatterns = [
         "payments/new/",
         PaymentCreateView.as_view(),
         name="payment_create",
+    ),
+    path(
+        "payments/suppliers/<int:supplier_id>/new/",
+        SupplierPaymentCreateView.as_view(),
+        name="supplier_payment_create",
     ),
 ]
