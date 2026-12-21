@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+
+    <h2 class="mb-4">Credit Notes</h2>
+
+    <a href="{% url 'sales:sale_list' %}"
+       class="btn btn-secondary mb-3">
+        Back to Sales
+    </a>
+
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Number</th>
+                <th>Date</th>
+                <th>Customer</th>
+                <th>Sale</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th></th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for note in credit_notes %}
+            <tr>
+                <td>{{ note.number }}</td>
+                <td>{{ note.date|date:"d/m/Y" }}</td>
+                <td>{{ note.customer.name }}</td>
+                <td>
+                    <a href="{% url 'sales:sale_workspace' note.sale.id %}">
+                        {{ note.sale.number }}
+                    </a>
+                </td>
+                <td>${{ note.total_amount|floatformat:2 }}</td>
+                <td>{{ note.get_status_display }}</td>
+                <td>
+                    <a href="{% url 'sales:credit_note_detail' note.id %}"
+                       class="btn btn-sm btn-secondary">
+                        View
+                    </a>
+                </td>
+            </tr>
+
+            {% empty %}
+            <tr>
+                <td colspan="7" class="text-center text-muted">
+                    No credit notes found.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% if is_paginated %}
+    <nav aria-label="Credit notes pagination">
+        <ul class="pagination">
+
+            {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link"
+                   href="?page={{ page_obj.previous_page_number }}">
+                    Previous
+                </a>
+            </li>
+            {% endif %}
+
+            <li class="page-item disabled">
+                <span class="page-link">
+                    Page {{ page_obj.number }} of {{ paginator.num_pages }}
+                </span>
+            </li>
+
+            {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link"
+                   href="?page={{ page_obj.next_page_number }}">
+                    Next
+                </a>
+            </li>
+            {% endif %}
+
+        </ul>
+    </nav>
+    {% endif %}
+
+</div>
+{% endblock %}

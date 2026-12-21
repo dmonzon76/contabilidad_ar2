@@ -2,6 +2,7 @@ from django.urls import path
 
 from sales.views.credit_note_create import CreditNoteCreateView
 from sales.views.credit_note_detail import CreditNoteDetailView
+from sales.views.credit_note_list import CreditNoteListView
 from sales.views.customer_receipt import CustomerReceiptCreateView
 from sales.views.dashboard import sales_dashboard
 from sales.views.issue_credit_note import IssueCreditNoteView
@@ -63,21 +64,25 @@ urlpatterns = [
         ReceiptCreateView.as_view(),
         name="receipt_create",
     ),
-   
     path(
         "receipts/<int:pk>/allocate/",
         ReceiptAllocationView.as_view(),
         name="receipt_allocation",
     ),
     path(
-    "receipts/customers/<int:customer_id>/new/",
-    CustomerReceiptCreateView.as_view(),
-    name="customer_receipt_create",
+        "receipts/customers/<int:customer_id>/new/",
+        CustomerReceiptCreateView.as_view(),
+        name="customer_receipt_create",
     ),
     path(
         "<int:sale_id>/credit-notes/create/",
         CreditNoteCreateView.as_view(),
         name="credit_note_create",
+    ),
+    path(
+        "credit-notes/",
+        CreditNoteListView.as_view(),
+        name="credit_note_list",
     ),
     path(
         "credit-notes/<int:pk>/",
