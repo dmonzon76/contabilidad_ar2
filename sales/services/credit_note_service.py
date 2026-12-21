@@ -6,11 +6,15 @@ from django.db import transaction
 import inventory.models
 from accounting.models import AccountMovement, JournalEntry
 from accounting.services import AccountingService
+from sales.models.credit_note import CreditNote
+from sales.models.sale import Sale
+from sales.services.credit_note_allocation_service import (
+    CreditNoteAllocationService,
+)
 
 
 class CreditNoteService:
     @staticmethod
-
     def reverse_customer_ledger(
         credit_note,
     ):
@@ -122,25 +126,102 @@ class CreditNoteService:
 
     @staticmethod
     @transaction.atomic
-    def issue_credit_note(
-        credit_note,
-    ):
+    def issue_credit_note(credit_note):
+        """
+        Issue a customer credit note.
+
+        - Preserve the original credit note amount.
+        - Create the customer ledger credit.
+        - Reverse accounting and inventory.
+        - Automatically allocate available invoice debt.
+        - Preserve excess credit for future allocations.
+
+        All operations are atomic.
+        """
+
+        credit_note = (
+            CreditNote.objects.select_for_update()
+            .get(pk=credit_note.pk)
+        )
 
         if credit_note.status == "ISSUED":
             return credit_note
 
-        CreditNoteService.reverse_customer_ledger(credit_note)
+        if credit_note.status != "DRAFT":
+            raise ValidationError(
+                "Only draft credit notes can be issued."
+            )
 
-        CreditNoteService.reverse_inventory(credit_note)
+        sale = (
+            Sale.objects.select_for_update()
+            .get(pk=credit_note.sale_id)
+        )
 
-        CreditNoteService.reverse_journal_entry(credit_note)
+        if credit_note.company_id != sale.company_id:
+            raise ValidationError(
+                "Credit note and invoice belong to different companies."
+            )
+
+        if credit_note.customer_id != sale.customer_id:
+            raise ValidationError(
+                "Credit note and invoice belong to different customers."
+            )
+
+        if credit_note.total_amount <= Decimal("0.00"):
+            raise ValidationError(
+                "Credit note amount must be greater than zero."
+            )
+
+        # Preserve existing accounting and inventory operations.
+
+        CreditNoteService.reverse_customer_ledger(
+            credit_note
+        )
+
+        CreditNoteService.reverse_inventory(
+            credit_note
+        )
+
+        CreditNoteService.reverse_journal_entry(
+            credit_note
+        )
+
+        # Mark the document as issued.
 
         credit_note.status = "ISSUED"
-
         credit_note.save(
-            update_fields=[
-                "status",
-            ]
+            update_fields=["status"]
         )
+
+        # Automatically apply the credit to its original invoice.
+        #
+        # Existing legacy tests may use sales that have not yet
+        # reached ISSUED status. Such invoices cannot receive
+        # allocations under the current allocation rules.
+
+        if sale.status == "ISSUED":
+            pending = (
+                CreditNoteAllocationService.get_sale_pending_amount(
+                    sale
+                )
+            )
+
+            available = (
+                CreditNoteAllocationService.get_credit_note_available_amount(
+                    credit_note
+                )
+            )
+
+            amount_to_allocate = min(
+                pending,
+                available,
+            )
+
+            if amount_to_allocate > Decimal("0.00"):
+                CreditNoteAllocationService.allocate(
+                    credit_note_id=credit_note.pk,
+                    sale_id=sale.pk,
+                    amount=amount_to_allocate,
+                )
 
         return credit_note

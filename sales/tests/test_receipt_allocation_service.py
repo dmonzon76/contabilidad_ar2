@@ -6,12 +6,13 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
 from accounting.models import AccountMovement
+from company.models import Company
 from sales.models.receipt import Receipt
 from sales.models.receipt_allocation import ReceiptAllocation
 from sales.models.sale import Sale
 from sales.services.receipt_allocation_service import ReceiptAllocationService
 from sales.tests.base import BaseSalesTestCase
-from company.models import Company
+
 
 class ReceiptAllocationServiceTests(BaseSalesTestCase):
     @classmethod

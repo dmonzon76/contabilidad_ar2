@@ -3,8 +3,6 @@ from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import DecimalField, F, Sum, Value
-from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.decorators import method_decorator
 from django.views import View
@@ -12,10 +10,9 @@ from django.views import View
 from core.decorators import company_required
 from customers.models import Customer
 from sales.forms.receipt import ReceiptForm
+from sales.models.receipt_allocation import ReceiptAllocation
 from sales.models.sale import Sale
-from sales.services.receipt_allocation_service import (
-    ReceiptAllocationService,
-)
+from sales.services.receipt_allocation_service import ReceiptAllocationService
 from sales.services.receipt_service import ReceiptService
 
 
@@ -42,34 +39,56 @@ class CustomerReceiptCreateView(View):
             company_id=request.active_company.pk,
         )
 
-    def get_pending_invoices(self, customer):
-        money_field = DecimalField(
-            max_digits=18,
-            decimal_places=2,
+
+    def get_pending_invoices(self, receipt):
+        """
+        Return issued invoices with an outstanding balance.
+
+        Pending balance includes:
+        - Receipt allocations
+        - Credit note allocations
+
+        Excludes invoices already allocated to this receipt.
+        """
+
+        allocated_sale_ids = set(
+            ReceiptAllocation.objects.filter(
+                receipt=receipt,
+            ).values_list(
+                "sale_id",
+                flat=True,
+            )
         )
 
-        return (
+        sales = (
             Sale.objects.filter(
-                company_id=customer.company_id,
-                customer_id=customer.pk,
+                company_id=receipt.company_id,
+                customer_id=receipt.customer_id,
                 status="ISSUED",
             )
-            .annotate(
-                allocated_amount=Coalesce(
-                    Sum("receipt_allocations__amount"),
-                    Value(
-                        self.ZERO,
-                        output_field=money_field,
-                    ),
-                )
-            )
-            .annotate(pending_amount=(F("total_amount") - F("allocated_amount")))
-            .filter(
-                pending_amount__gt=self.ZERO,
+            .exclude(
+                pk__in=allocated_sale_ids,
             )
             .order_by("date", "pk")
         )
 
+        pending_invoices = []
+
+        for sale in sales:
+            pending_amount = (
+                ReceiptAllocationService.get_sale_pending_amount(
+                    sale
+                )
+            )
+
+            if pending_amount <= ReceiptAllocationService.ZERO:
+                continue
+
+            sale.pending_amount = pending_amount
+
+            pending_invoices.append(sale)
+
+        return pending_invoices
     def get_context(
         self,
         customer,

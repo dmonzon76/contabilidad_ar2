@@ -20,6 +20,7 @@ class IssueCreditNoteView(View):
         credit_note = get_object_or_404(
             CreditNote,
             pk=pk,
+            company_id=request.active_company.pk,
         )
 
         if credit_note.status == "ISSUED":

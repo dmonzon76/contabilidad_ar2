@@ -5,13 +5,12 @@ Credit Note {{ credit_note.number }}
 {% endblock %}
 
 {% block content %}
-
 <div class="container-fluid">
 
+    <!-- Header -->
     <div class="d-flex justify-content-between align-items-center mb-4">
-
         <div>
-            <h2 class="mb-1">
+            <h2 class="erp-title-page mb-1">
                 Credit Note {{ credit_note.number }}
             </h2>
 
@@ -27,128 +26,204 @@ Credit Note {{ credit_note.number }}
         >
             Back to Sale
         </a>
-
     </div>
 
-    <div class="card mb-4">
+    <!-- Credit note information -->
+    <div class="erp-card p-3 mb-4">
 
-        <div class="card-header">
-            Credit Note Information
-        </div>
+        <h5 class="mb-3">Credit Note Information</h5>
 
-        <div class="card-body">
+        <div class="row g-3">
 
-            <div class="row">
-
-                <div class="col-md-3">
-                    <strong>Number</strong>
-                    <div>
-                        {{ credit_note.number }}
-                    </div>
+            <div class="col-md-3">
+                <small class="text-muted">Number</small>
+                <div class="fw-semibold">
+                    {{ credit_note.number }}
                 </div>
+            </div>
 
-                <div class="col-md-3">
-                    <strong>Status</strong>
-                    <div>
-
-                        {% if credit_note.status == "ISSUED" %}
-                            <span class="badge bg-success">
-                                Issued
-                            </span>
-                        {% else %}
-                            <span class="badge bg-warning text-dark">
-                                Draft
-                            </span>
-                        {% endif %}
-
-                    </div>
+            <div class="col-md-3">
+                <small class="text-muted">Status</small>
+                <div>
+                    {% if credit_note.status == "ISSUED" %}
+                        <span class="badge text-bg-success">
+                            Issued
+                        </span>
+                    {% elif credit_note.status == "CANCELLED" %}
+                        <span class="badge text-bg-danger">
+                            Cancelled
+                        </span>
+                    {% else %}
+                        <span class="badge text-bg-warning">
+                            Draft
+                        </span>
+                    {% endif %}
                 </div>
+            </div>
 
-                <div class="col-md-3">
-                    <strong>Customer</strong>
-                    <div>
-                        {{ credit_note.customer }}
-                    </div>
+            <div class="col-md-3">
+                <small class="text-muted">Customer</small>
+                <div class="fw-semibold">
+                    {{ credit_note.customer }}
                 </div>
+            </div>
 
-                <div class="col-md-3">
-                    <strong>Source Sale</strong>
-                    <div>
-                        {{ credit_note.sale.number }}
-                    </div>
+            <div class="col-md-3">
+                <small class="text-muted">Source Invoice</small>
+                <div>
+                    {{ credit_note.sale.number }}
                 </div>
-
             </div>
 
         </div>
 
     </div>
 
-    <div class="card mb-4">
-
-        <div class="card-header">
-            Reason
-        </div>
-
-        <div class="card-body">
-
+    <!-- Reason -->
+    <div class="erp-card p-3 mb-4">
+        <h5 class="mb-3">Reason</h5>
+        <div>
             {{ credit_note.reason }}
-
         </div>
-
     </div>
 
-    <div class="card mb-4">
+    <!-- Returned items -->
+    <div class="erp-card p-3 mb-4">
 
-        <div class="card-header">
-            Returned Items
-        </div>
+        <h5 class="mb-3">Returned Items</h5>
 
-        <div class="card-body p-0">
-
-            <table class="table table-striped mb-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
 
                 <thead>
-
                     <tr>
                         <th>Product</th>
-                        <th class="text-end">
-                            Quantity
-                        </th>
-                        <th class="text-end">
-                            Unit Price
-                        </th>
-                        <th class="text-end">
-                            Subtotal
-                        </th>
+                        <th class="text-end">Quantity</th>
+                        <th class="text-end">Unit Price</th>
+                        <th class="text-end">Subtotal</th>
                     </tr>
-
                 </thead>
 
                 <tbody>
 
                     {% for item in credit_note.items.all %}
+                        <tr>
+                            <td>
+                                {{ item.product.name }}
+                            </td>
 
+                            <td class="text-end">
+                                {{ item.quantity }}
+                            </td>
+
+                            <td class="text-end">
+                                {{ item.unit_price|floatformat:2 }}
+                            </td>
+
+                            <td class="text-end">
+                                {{ item.subtotal|floatformat:2 }}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="4"
+                                class="text-center text-muted py-4">
+                                No returned items registered.
+                            </td>
+                        </tr>
+                    {% endfor %}
+
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <!-- Credit summary -->
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+            <div class="erp-card p-3 h-100">
+                <small class="text-muted">Credit Note Total</small>
+                <h4 class="mb-0">
+                    {{ credit_note.total_amount|floatformat:2 }}
+                </h4>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="erp-card p-3 h-100">
+                <small class="text-muted">Allocated Credit</small>
+                <h4 class="mb-0">
+                    {{ allocated_amount|floatformat:2 }}
+                </h4>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="erp-card p-3 h-100">
+                <small class="text-muted">Available Credit</small>
+                <h4 class="text-primary mb-0">
+                    {{ available_amount|floatformat:2 }}
+                </h4>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Allocation history -->
+    <div class="erp-card p-3 mb-4">
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="mb-0">Credit Allocations</h5>
+
+            {% if credit_note.status == "ISSUED" and available_amount > 0 %}
+                <span class="badge text-bg-primary">
+                    Credit Available
+                </span>
+            {% endif %}
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="table table-hover align-middle mb-0">
+
+                <thead>
                     <tr>
-
-                        <td>
-                            {{ item.product.name }}
-                        </td>
-
-                        <td class="text-end">
-                            {{ item.quantity }}
-                        </td>
-
-                        <td class="text-end">
-                            {{ item.unit_price }}
-                        </td>
-
-                        <td class="text-end">
-                            {{ item.subtotal }}
-                        </td>
-
+                        <th>Invoice</th>
+                        <th>Invoice Date</th>
+                        <th>Allocation Date</th>
+                        <th class="text-end">Allocated Amount</th>
                     </tr>
+                </thead>
 
+                <tbody>
+
+                    {% for allocation in credit_allocations %}
+                        <tr>
+                            <td>
+                                {{ allocation.sale.number }}
+                            </td>
+
+                            <td>
+                                {{ allocation.sale.date|date:"d/m/Y" }}
+                            </td>
+
+                            <td>
+                                {{ allocation.created_at|date:"d/m/Y H:i" }}
+                            </td>
+
+                            <td class="text-end fw-semibold">
+                                {{ allocation.amount|floatformat:2 }}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="4"
+                                class="text-center text-muted py-4">
+                                No credit allocations registered.
+                            </td>
+                        </tr>
                     {% endfor %}
 
                 </tbody>
@@ -159,69 +234,30 @@ Credit Note {{ credit_note.number }}
 
     </div>
 
-    <div class="card mb-4">
-
-        <div class="card-header">
-            Totals
-        </div>
-
-        <div class="card-body">
-
-            <h4 class="mb-0">
-                {{ credit_note.total_amount }}
-            </h4>
-
-        </div>
-
-    </div>
-{% if credit_note.status == "DRAFT" %}
-
-<form
-    method="post"
-    action="{% url 'sales:credit_note_issue' credit_note.pk %}"
->
-    {% csrf_token %}
-
-    <button
-        type="submit"
-        class="btn btn-success"
-    >
-        Issue Credit Note
-    </button>
-
-</form>
-
-{% endif %}
-    <div class="d-flex justify-content-end gap-2">
+    <!-- Actions -->
+    <div class="d-flex justify-content-end gap-2 mb-4">
 
         <a
             href="{% url 'sales:sale_workspace' credit_note.sale.pk %}"
-            class="btn btn-secondary"
+            class="btn btn-outline-secondary"
         >
-            Back
+            Back to Sale
         </a>
 
         {% if credit_note.status == "DRAFT" %}
-
-        <form
-            method="post"
-            action="{% url 'sales:credit_note_issue' credit_note.pk %}"
-        >
-            {% csrf_token %}
-
-            <button
-                type="submit"
-                class="btn btn-success"
+            <form
+                method="post"
+                action="{% url 'sales:credit_note_issue' credit_note.pk %}"
             >
-                Issue Credit Note
-            </button>
+                {% csrf_token %}
 
-        </form>
-
+                <button type="submit" class="btn btn-success">
+                    Issue Credit Note
+                </button>
+            </form>
         {% endif %}
 
     </div>
 
 </div>
-
 {% endblock %}

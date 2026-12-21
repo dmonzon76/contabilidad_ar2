@@ -1,10 +1,7 @@
 from django.apps import apps
 from django.db import transaction
 
-import company
 from accounting.models import AccountMovement
-from sales.forms import customer
-from sales.models import receipt
 from sales.services.receipt_number_service import (
     ReceiptNumberService,
 )

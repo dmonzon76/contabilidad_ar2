@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Sum
 
+from sales.models.credit_note_allocation import CreditNoteAllocation
 from sales.models.receipt import Receipt
 from sales.models.receipt_allocation import ReceiptAllocation
 from sales.models.sale import Sale
@@ -77,11 +78,25 @@ class ReceiptAllocationService:
 
     @classmethod
     def get_sale_pending_amount(cls, sale):
-        allocated = cls.get_sale_allocated_amount(
-            sale,
+        receipt_allocated = cls.get_sale_allocated_amount(sale)
+
+        credit_allocated = (
+            CreditNoteAllocation.objects.filter(
+                sale=sale,
+            ).aggregate(
+                total=Sum("amount"),
+            )["total"]
+            or cls.ZERO
         )
 
-        return sale.total_amount - allocated
+        pending = (
+            sale.total_amount
+            - receipt_allocated
+            - credit_allocated
+        )
+
+        return max(cls.ZERO, pending)
+
 
     @classmethod
     @transaction.atomic
