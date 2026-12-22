@@ -93,7 +93,9 @@ class CreditNoteItem(models.Model):
             ).first()
 
         if self.quantity is not None and self.unit_price is not None:
-            self.subtotal = self.quantity * self.unit_price
+            self.subtotal = (
+                self.quantity * self.unit_price
+            ).quantize(Decimal("0.01"))
 
         self.full_clean()
 

@@ -68,7 +68,7 @@ class CreditNoteCreateView(View):
         if not form.is_valid():
             return self.render_form(request, sale, form)
 
-        sale_items = list(sale.items.select_related("product"))
+        sale_items = list(sale.items.select_related("product", "tax"))
         requested_items = []
 
         for sale_item in sale_items:
@@ -108,13 +108,16 @@ class CreditNoteCreateView(View):
         if form.errors:
             return self.render_form(request, sale, form)
 
-        total = sum(
-            (
-                quantity * sale_item.unit_price
-                for sale_item, quantity in requested_items
-            ),
-            Decimal("0.00"),
-        )
+        total = Decimal("0.00")
+        for sale_item, quantity in requested_items:
+            line_subtotal = quantity * sale_item.unit_price
+            if sale_item.tax and sale_item.tax.is_vat:
+                line_subtotal += (
+                    line_subtotal
+                    * (sale_item.tax.rate / Decimal("100"))
+                )
+            total += line_subtotal
+        total = total.quantize(Decimal("0.01"))
 
         try:
             with transaction.atomic():
