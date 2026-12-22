@@ -8,6 +8,7 @@ from accounting.models import AccountMovement
 from accounting.services.current_account_service import CurrentAccountService
 from core.decorators import company_required
 from customers.models import Customer
+from purchases.models.payment_allocation import PaymentAllocation
 from sales.models.credit_note import CreditNote
 from sales.models.credit_note_allocation import CreditNoteAllocation
 from sales.models.receipt_allocation import ReceiptAllocation
@@ -396,6 +397,9 @@ def supplier_account_list(request):
 def supplier_account_detail(request, supplier_id):
     """
     Display the supplier's chronological account statement.
+
+    Payment allocations are attached for display only.
+    They do not modify accounting movements or balances.
     """
     company = request.active_company
 
@@ -439,6 +443,72 @@ def supplier_account_detail(request, supplier_id):
         request.GET.get("page"),
     )
 
+    movements = list(page.object_list)
+
+    # --------------------------------------------------
+    # PAYMENT ALLOCATIONS
+    # --------------------------------------------------
+
+    payment_ids = set()
+
+    for movement in movements:
+        movement.payment_allocations = []
+
+        if movement.source_type != AccountMovement.SOURCE_SUPPLIER_PAYMENT:
+            continue
+
+        payment_id = _movement_document_id(
+            movement,
+            "payment",
+        )
+
+        if payment_id is not None:
+            payment_ids.add(payment_id)
+
+    allocations_by_payment = {}
+
+    if payment_ids:
+        payment_allocations = (
+            PaymentAllocation.objects.filter(
+                payment_id__in=payment_ids,
+                payment__company=company,
+                payment__supplier=supplier,
+                purchase__company=company,
+                purchase__supplier=supplier,
+            )
+            .select_related(
+                "payment",
+                "purchase",
+            )
+            .order_by(
+                "created_at",
+                "id",
+            )
+        )
+
+        for allocation in payment_allocations:
+            allocations_by_payment.setdefault(
+                allocation.payment_id,
+                [],
+            ).append(allocation)
+
+    for movement in movements:
+        if movement.source_type != AccountMovement.SOURCE_SUPPLIER_PAYMENT:
+            continue
+
+        payment_id = _movement_document_id(
+            movement,
+            "payment",
+        )
+
+        if payment_id is None:
+            continue
+
+        movement.payment_allocations = allocations_by_payment.get(
+            payment_id,
+            [],
+        )
+
     return render(
         request,
         "accounting/current_accounts/supplier_detail.html",
@@ -446,7 +516,7 @@ def supplier_account_detail(request, supplier_id):
             "company": company,
             "supplier": supplier,
             "page": page,
-            "movements": page.object_list,
+            "movements": movements,
             "date_from": date_from,
             "date_to": date_to,
             "totals": totals,

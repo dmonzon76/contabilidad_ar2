@@ -10,7 +10,6 @@ from django.views import View
 from core.decorators import company_required
 from customers.models import Customer
 from sales.forms.receipt import ReceiptForm
-from sales.models.receipt_allocation import ReceiptAllocation
 from sales.models.sale import Sale
 from sales.services.receipt_allocation_service import ReceiptAllocationService
 from sales.services.receipt_service import ReceiptService
@@ -39,8 +38,7 @@ class CustomerReceiptCreateView(View):
             company_id=request.active_company.pk,
         )
 
-
-    def get_pending_invoices(self, receipt):
+    def get_pending_invoices(self, customer):
         """
         Return issued invoices with an outstanding balance.
 
@@ -48,47 +46,28 @@ class CustomerReceiptCreateView(View):
         - Receipt allocations
         - Credit note allocations
 
-        Excludes invoices already allocated to this receipt.
+        A new receipt does not yet have allocations.
         """
 
-        allocated_sale_ids = set(
-            ReceiptAllocation.objects.filter(
-                receipt=receipt,
-            ).values_list(
-                "sale_id",
-                flat=True,
-            )
-        )
-
-        sales = (
-            Sale.objects.filter(
-                company_id=receipt.company_id,
-                customer_id=receipt.customer_id,
-                status="ISSUED",
-            )
-            .exclude(
-                pk__in=allocated_sale_ids,
-            )
-            .order_by("date", "pk")
-        )
+        sales = Sale.objects.filter(
+            company_id=customer.company_id,
+            customer_id=customer.pk,
+            status="ISSUED",
+        ).order_by("date", "pk")
 
         pending_invoices = []
 
         for sale in sales:
-            pending_amount = (
-                ReceiptAllocationService.get_sale_pending_amount(
-                    sale
-                )
-            )
+            pending_amount = ReceiptAllocationService.get_sale_pending_amount(sale)
 
-            if pending_amount <= ReceiptAllocationService.ZERO:
+            if pending_amount <= self.ZERO:
                 continue
 
             sale.pending_amount = pending_amount
-
             pending_invoices.append(sale)
 
         return pending_invoices
+
     def get_context(
         self,
         customer,
@@ -175,7 +154,7 @@ class CustomerReceiptCreateView(View):
             )
 
         try:
-            invoices = list(self.get_pending_invoices(customer))
+            invoices = self.get_pending_invoices(customer)
 
             allowed_ids = {invoice.pk for invoice in invoices}
 
@@ -229,9 +208,7 @@ class CustomerReceiptCreateView(View):
             if not allocations:
                 raise ValidationError("Enter an amount for at least one invoice.")
 
-            # Create receipt and allocations together.
-            # Any allocation failure rolls back the receipt
-            # and its AccountMovement.
+            # Create receipt and allocations atomically.
 
             with transaction.atomic():
                 receipt = ReceiptService.create_receipt(
