@@ -17,23 +17,21 @@
             </p>
         </div>
 
-       <div class="d-flex gap-2">
+        <div class="d-flex gap-2">
+            <a
+                href="{% url 'sales:customer_receipt_create' customer.id %}"
+                class="btn btn-primary"
+            >
+                Register Receipt
+            </a>
 
-    <a
-        href="{% url 'sales:customer_receipt_create' customer.id %}"
-        class="btn btn-primary"
-    >
-        Register Receipt
-    </a>
-
-    <a
-        href="{% url 'accounting:customer_account_list' %}"
-        class="btn btn-outline-secondary"
-    >
-        Back to Customers
-    </a>
-
-</div>
+            <a
+                href="{% url 'accounting:customer_account_list' %}"
+                class="btn btn-outline-secondary"
+            >
+                Back to Customers
+            </a>
+        </div>
     </div>
 
     <!-- Customer information -->
@@ -44,28 +42,37 @@
         <div class="row g-3">
 
             <div class="col-md-3">
-                <small class="text-muted">Customer Number</small>
+                <small class="text-muted">
+                    Customer Number
+                </small>
                 <div class="fw-semibold">
                     {{ customer.customer_number|default:"-" }}
                 </div>
             </div>
 
             <div class="col-md-4">
-                <small class="text-muted">Customer</small>
+                <small class="text-muted">
+                    Customer
+                </small>
                 <div class="fw-semibold">
                     {{ customer.name }}
                 </div>
             </div>
 
             <div class="col-md-3">
-                <small class="text-muted">CUIT</small>
+                <small class="text-muted">
+                    CUIT
+                </small>
                 <div>
-                    {{ customer.tax_id }}
+                    {{ customer.tax_id|default:"-" }}
                 </div>
             </div>
 
             <div class="col-md-2">
-                <small class="text-muted">Status</small>
+                <small class="text-muted">
+                    Status
+                </small>
+
                 <div>
                     {% if totals.balance > 0 %}
                         <span class="badge text-bg-danger">
@@ -91,7 +98,9 @@
 
         <div class="col-md-3">
             <div class="erp-card p-3 h-100">
-                <small class="text-muted">Total Debit</small>
+                <small class="text-muted">
+                    Total Debit
+                </small>
                 <h4 class="text-danger mb-0">
                     {{ totals.debit|floatformat:2 }}
                 </h4>
@@ -100,7 +109,9 @@
 
         <div class="col-md-3">
             <div class="erp-card p-3 h-100">
-                <small class="text-muted">Total Credit</small>
+                <small class="text-muted">
+                    Total Credit
+                </small>
                 <h4 class="text-success mb-0">
                     {{ totals.credit|floatformat:2 }}
                 </h4>
@@ -109,7 +120,9 @@
 
         <div class="col-md-3">
             <div class="erp-card p-3 h-100">
-                <small class="text-muted">Current Balance</small>
+                <small class="text-muted">
+                    Current Balance
+                </small>
                 <h4 class="mb-0">
                     {{ totals.balance|floatformat:2 }}
                 </h4>
@@ -118,7 +131,9 @@
 
         <div class="col-md-3">
             <div class="erp-card p-3 h-100">
-                <small class="text-muted">Movements</small>
+                <small class="text-muted">
+                    Movements
+                </small>
                 <h4 class="mb-0">
                     {{ totals.movements }}
                 </h4>
@@ -161,7 +176,10 @@
             </div>
 
             <div class="col-md-4">
-                <button type="submit" class="btn btn-primary">
+                <button
+                    type="submit"
+                    class="btn btn-primary"
+                >
                     Apply Filters
                 </button>
 
@@ -174,13 +192,14 @@
             </div>
 
         </form>
-
     </div>
 
-    <!-- Movements -->
+    <!-- Account movements -->
     <div class="erp-card p-3">
 
-        <h5 class="mb-3">Account Movements</h5>
+        <h5 class="mb-3">
+            Account Movements
+        </h5>
 
         <div class="table-responsive">
 
@@ -201,124 +220,130 @@
 
                     {% for movement in movements %}
 
-    <!-- Accounting movement -->
-    <tr>
-        <td>
-            {{ movement.date|date:"d/m/Y" }}
-        </td>
+                        <!-- Accounting movement -->
+                        <tr>
+                            <td>
+                                {{ movement.date|date:"d/m/Y" }}
+                            </td>
 
-        <td class="fw-semibold">
-            {{ movement.document_number|default:"-" }}
-        </td>
+                            <td class="fw-semibold">
+                                {{ movement.document_number|default:"-" }}
+                            </td>
 
-        <td>
-            {{ movement.description|default:"-" }}
-        </td>
+                            <td>
+                                {{ movement.description|default:"-" }}
+                            </td>
 
-        <td class="text-end">
-            {{ movement.debit|floatformat:2 }}
-        </td>
+                            <td class="text-end">
+                                {{ movement.debit|floatformat:2 }}
+                            </td>
 
-        <td class="text-end">
-            {{ movement.credit|floatformat:2 }}
-        </td>
+                            <td class="text-end">
+                                {{ movement.credit|floatformat:2 }}
+                            </td>
 
-        <td class="text-end fw-semibold">
-            {{ movement.running_balance|floatformat:2 }}
-        </td>
-    </tr>
-
-    <!-- Receipt allocation details -->
-    {% if movement.receipt_allocations %}
-
-        <tr class="table-light">
-            <td></td>
-
-            <td colspan="5">
-                <div class="small fw-semibold mb-2">
-                    Receipt Allocations
-                </div>
-
-                <div class="table-responsive">
-                    <table class="table table-sm table-bordered mb-0">
-                        <thead>
-                            <tr>
-                                <th>Invoice</th>
-                                <th>Invoice Date</th>
-                                <th class="text-end">
-                                    Allocated Amount
-                                </th>
-                            </tr>
-                        </thead>
-                        {% if movement.payment_allocations %}
-
-        <tr class="table-light">
-            <td></td>
-
-            <td colspan="5">
-                <div class="small fw-semibold mb-2">
-                    Payment Allocations
-                </div>
-
-                <div class="table-responsive">
-                    <table class="table table-sm table-bordered mb-0">
-                        <thead>
-                            <tr>
-                                <th>Purchase Invoice</th>
-                                <th>Invoice Date</th>
-                                <th class="text-end">
-                                    Allocated Amount
-                                </th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            {% for allocation in movement.payment_allocations %}
-                                <tr>
-                                    <td>
-                                        {{ allocation.purchase.invoice_number }}
-                                    </td>
-
-                                    <td>
-                                        {{ allocation.purchase.date|date:"d/m/Y" }}
-                                    </td>
-
-                                    <td class="text-end">
-                                        {{ allocation.amount|floatformat:2 }}
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </td>
-        </tr>
-
-    {% endif %}        
-                        <tbody>
-                            {% for allocation in movement.receipt_allocations %}
-                                <tr>
-                                    <td>
-                                        {{ allocation.sale.number }}
-                                    </td>
-
-                                    <td>
-                                        {{ allocation.sale.date|date:"d/m/Y" }}
-                                    </td>
-
-                                    <td class="text-end">
-                                        {{ allocation.amount|floatformat:2 }}
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </td>
-        </tr>
-
-    {% endif %}
+                            <td class="text-end fw-semibold">
+                                {{ movement.running_balance|floatformat:2 }}
+                            </td>
                         </tr>
+
+                        <!-- Receipt allocations -->
+                        {% if movement.receipt_allocations %}
+
+                            <tr class="table-light">
+                                <td></td>
+
+                                <td colspan="5">
+
+                                    <div class="small fw-semibold mb-2">
+                                        Receipt Allocations
+                                    </div>
+
+                                    <table class="table table-sm table-bordered mb-0">
+
+                                        <thead>
+                                            <tr>
+                                                <th>Invoice</th>
+                                                <th>Invoice Date</th>
+                                                <th class="text-end">
+                                                    Allocated Amount
+                                                </th>
+                                            </tr>
+                                        </thead>
+
+                                        <tbody>
+                                            {% for allocation in movement.receipt_allocations %}
+                                                <tr>
+                                                    <td>
+                                                        {{ allocation.sale.number }}
+                                                    </td>
+
+                                                    <td>
+                                                        {{ allocation.sale.date|date:"d/m/Y" }}
+                                                    </td>
+
+                                                    <td class="text-end">
+                                                        {{ allocation.amount|floatformat:2 }}
+                                                    </td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+
+                                    </table>
+
+                                </td>
+                            </tr>
+
+                        {% endif %}
+
+                        <!-- Credit note allocations -->
+                        {% if movement.credit_note_allocations %}
+
+                            <tr class="table-light">
+                                <td></td>
+
+                                <td colspan="5">
+
+                                    <div class="small fw-semibold mb-2">
+                                        Credit Note Allocations
+                                    </div>
+
+                                    <table class="table table-sm table-bordered mb-0">
+
+                                        <thead>
+                                            <tr>
+                                                <th>Invoice</th>
+                                                <th>Invoice Date</th>
+                                                <th class="text-end">
+                                                    Allocated Amount
+                                                </th>
+                                            </tr>
+                                        </thead>
+
+                                        <tbody>
+                                            {% for allocation in movement.credit_note_allocations %}
+                                                <tr>
+                                                    <td>
+                                                        {{ allocation.sale.number }}
+                                                    </td>
+
+                                                    <td>
+                                                        {{ allocation.sale.date|date:"d/m/Y" }}
+                                                    </td>
+
+                                                    <td class="text-end">
+                                                        {{ allocation.amount|floatformat:2 }}
+                                                    </td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+
+                                    </table>
+
+                                </td>
+                            </tr>
+
+                        {% endif %}
 
                     {% empty %}
 
@@ -342,7 +367,10 @@
         <!-- Pagination -->
         {% if page.paginator.num_pages > 1 %}
 
-            <nav class="mt-4" aria-label="Account movement pages">
+            <nav
+                class="mt-4"
+                aria-label="Account movement pages"
+            >
 
                 <ul class="pagination justify-content-end mb-0">
 
