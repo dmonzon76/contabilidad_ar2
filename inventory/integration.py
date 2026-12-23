@@ -413,3 +413,115 @@ def revert_inventory_from_purchase(purchase):
         )
 
         movement.delete()
+
+# ============================================================
+# STOCK RETURNS - CREDIT NOTES
+# ============================================================
+
+
+@transaction.atomic
+def update_inventory_from_credit_note(credit_note):
+    """
+    Register inventory returns from an issued or draft credit note.
+
+    Uses the valuation strategy configured for the company.
+
+    Historical sale costs are recovered from the original
+    outbound inventory movements.
+
+    Does not modify previously issued inventory movements.
+    """
+
+    company = credit_note.company
+
+    location = get_default_location(company)
+
+    credit_note_items = list(
+        credit_note.items.select_related(
+            "product",
+            "sale_item",
+        )
+    )
+
+    stock_items = [item for item in credit_note_items if not item.product.is_service]
+
+    if not stock_items:
+        return
+
+    if location is None:
+        raise ValidationError("Cannot register credit note inventory. No inventory location configured.")
+
+    strategy = get_valuation_strategy(company)
+
+    cost_decimal_places = get_inventory_cost_decimal_places(company)
+
+    for credit_note_item in stock_items:
+        inventory_item = InventoryItem.objects.select_for_update().get(
+            company=company,
+            product=credit_note_item.product,
+            location=location,
+        )
+
+        # Recover historical outbound movements.
+        outbound_movements = InventoryMovement.objects.filter(
+            company=company,
+            sale=credit_note.sale,
+            movement_type="OUT",
+            item__product=credit_note_item.product,
+        )
+
+        total_quantity = sum(
+            (movement.quantity for movement in outbound_movements),
+            ZERO_QUANTITY,
+        )
+
+        total_cost = sum(
+            (movement.total_cost for movement in outbound_movements),
+            ZERO_VALUE,
+        )
+
+        if total_quantity <= ZERO_QUANTITY:
+            raise ValidationError("Cannot determine historical inventory cost for credit note return.")
+
+        historical_unit_cost = total_cost / total_quantity
+
+        # Calculate valuation using the configured strategy.
+        valuation = strategy.calculate_inbound(
+            current_quantity=inventory_item.quantity,
+            current_average_cost=inventory_item.average_cost,
+            incoming_quantity=credit_note_item.quantity,
+            incoming_unit_cost=historical_unit_cost,
+            cost_decimal_places=cost_decimal_places,
+        )
+
+        # Create inventory movement with full valuation history.
+        InventoryMovement.objects.create(
+            company=company,
+            item=inventory_item,
+            movement_type="IN",
+            valuation_method=valuation.valuation_method,
+            quantity=credit_note_item.quantity,
+            unit_cost=valuation.movement_unit_cost,
+            quantity_before=valuation.quantity_before,
+            quantity_after=valuation.quantity_after,
+            average_cost_before=valuation.average_cost_before,
+            average_cost_after=valuation.average_cost_after,
+            inventory_value_before=valuation.inventory_value_before,
+            inventory_value_after=valuation.inventory_value_after,
+            sale=credit_note.sale,
+            note=f"Credit Note {credit_note.number}",
+        )
+
+        # InventoryMovement.save() updates quantity.
+        inventory_item.refresh_from_db()
+
+        inventory_item.average_cost = valuation.average_cost_after
+
+        inventory_item.inventory_value = valuation.inventory_value_after
+
+        inventory_item.save(
+            update_fields=[
+                "average_cost",
+                "inventory_value",
+            ]
+        )

@@ -11,6 +11,7 @@ from accounting.models import (
     JournalEntryLine,
 )
 from accounting.services import AccountingService
+from inventory.integration import update_inventory_from_credit_note
 from sales.models.credit_note import CreditNote
 from sales.models.sale import Sale
 from sales.services.credit_note_allocation_service import (
@@ -272,8 +273,11 @@ class CreditNoteService:
 
     @staticmethod
     def reverse_inventory(credit_note):
+        """
+        Restore returned inventory using the configured
+        inventory valuation strategy.
+        """
         sale = credit_note.sale
-
         credit_note_items = list(
             credit_note.items.select_related(
                 "product",
@@ -282,6 +286,25 @@ class CreditNoteService:
         )
 
         if credit_note_items:
+            stock_items = [
+                item
+                for item in credit_note_items
+                if not item.product.is_service
+            ]
+
+            has_historical_movements = bool(stock_items) and all(
+                inventory.models.InventoryMovement.objects.filter(
+                    company=credit_note.company,
+                    sale=sale,
+                    movement_type="OUT",
+                    item__product=item.product,
+                ).exists()
+                for item in stock_items
+            )
+
+            if has_historical_movements:
+                return update_inventory_from_credit_note(credit_note)
+
             for credit_note_item in credit_note_items:
                 product = credit_note_item.product
 
