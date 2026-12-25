@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.db.models import Count, Sum
 from django.shortcuts import render
 from django.utils import timezone
@@ -7,53 +9,92 @@ from core.decorators import company_required
 from purchases.models.purchase import Purchase
 from sales.models.sale import Sale
 
+ZERO = Decimal("0.00")
+
 
 @company_required
 def accounting_dashboard(request):
     company_id = request.session.get("active_company_id")
-    today = timezone.now().date()
+    today = timezone.localdate()
 
     # ============================
     # ASIENTOS DEL DÍA
     # ============================
-    journal_entries_today = JournalEntry.objects.filter(company_id=company_id, date=today)
+    journal_entries_today = JournalEntry.objects.filter(
+        company_id=company_id,
+        date=today,
+    )
 
-    journal_lines_today = JournalEntryLine.objects.filter(entry__company_id=company_id, entry__date=today)
+    journal_lines_today = JournalEntryLine.objects.filter(
+        entry__company_id=company_id,
+        entry__date=today,
+    )
 
     # ============================
     # IVA DÉBITO (VENTAS)
     # ============================
     iva_debit_today = (
-        Sale.objects.filter(company_id=company_id, date=today).aggregate(total=Sum("vat_amount"))["total"] or 0
+        Sale.objects.filter(
+            company_id=company_id,
+            date=today,
+        ).aggregate(total=Sum("vat_amount"))["total"]
+        or ZERO
     )
 
     # ============================
     # IVA CRÉDITO (COMPRAS)
     # ============================
     iva_credit_today = (
-        Purchase.objects.filter(company_id=company_id, date=today).aggregate(total=Sum("vat_amount"))["total"] or 0
+        Purchase.objects.filter(
+            company_id=company_id,
+            date=today,
+        ).aggregate(total=Sum("vat_amount"))["total"]
+        or ZERO
     )
 
     # ============================
     # CMV DEL DÍA
     # ============================
-    cmv_today = Sale.objects.filter(company_id=company_id, date=today).aggregate(total=Sum("cost_total"))["total"] or 0
-
-    # ============================
-    # RESULTADO DEL DÍA
-    # ============================
-    sales_today_total = (
-        Sale.objects.filter(company_id=company_id, date=today).aggregate(total=Sum("total_amount"))["total"] or 0
+    cmv_today = (
+        Sale.objects.filter(
+            company_id=company_id,
+            date=today,
+        ).aggregate(total=Sum("cost_total"))["total"]
+        or ZERO
     )
 
-    profit_today = sales_today_total - cmv_today
+    # ============================
+    # RESULTADO CONTABLE DEL DÍA
+    # ============================
+    income_totals = journal_lines_today.filter(
+        account__account_type="INCOME",
+    ).aggregate(
+        debit=Sum("debit"),
+        credit=Sum("credit"),
+    )
+
+    expense_totals = journal_lines_today.filter(
+        account__account_type="EXPENSE",
+    ).aggregate(
+        debit=Sum("debit"),
+        credit=Sum("credit"),
+    )
+
+    net_income = (income_totals["credit"] or ZERO) - (income_totals["debit"] or ZERO)
+
+    net_expenses = (expense_totals["debit"] or ZERO) - (expense_totals["credit"] or ZERO)
+
+    profit_today = net_income - net_expenses
 
     # ============================
     # TOP CUENTAS DEL DÍA
     # ============================
     top_accounts_today = (
         journal_lines_today.values("account__name")
-        .annotate(debit_total=Sum("debit"), credit_total=Sum("credit"))
+        .annotate(
+            debit_total=Sum("debit"),
+            credit_total=Sum("credit"),
+        )
         .order_by("-debit_total", "-credit_total")[:10]
     )
 
@@ -61,9 +102,12 @@ def accounting_dashboard(request):
     # MOVIMIENTOS POR TIPO DE CUENTA
     # ============================
     journal_by_account_type_today = (
-        journal_lines_today.values("account__type")
-        .annotate(debit_total=Sum("debit"), credit_total=Sum("credit"))
-        .order_by("account__type")
+        journal_lines_today.values("account__account_type")
+        .annotate(
+            debit_total=Sum("debit"),
+            credit_total=Sum("credit"),
+        )
+        .order_by("account__account_type")
     )
 
     # ============================
@@ -76,9 +120,17 @@ def accounting_dashboard(request):
     # ============================
     # BALANCE PARCIAL DEL DÍA
     # ============================
-    balance_today_debit = journal_lines_today.aggregate(total=Sum("debit"))["total"] or 0
-    balance_today_credit = journal_lines_today.aggregate(total=Sum("credit"))["total"] or 0
+    balance_totals = journal_lines_today.aggregate(
+        debit=Sum("debit"),
+        credit=Sum("credit"),
+    )
 
+    balance_today_debit = balance_totals["debit"] or ZERO
+    balance_today_credit = balance_totals["credit"] or ZERO
+
+    # ============================
+    # CONTEXTO
+    # ============================
     context = {
         "journal_entries_today": journal_entries_today.count(),
         "journal_lines_today": journal_lines_today.count(),
@@ -93,4 +145,8 @@ def accounting_dashboard(request):
         "balance_today_credit": balance_today_credit,
     }
 
-    return render(request, "reports/accounting_dashboard.html", context)
+    return render(
+        request,
+        "reports/accounting_dashboard.html",
+        context,
+    )
