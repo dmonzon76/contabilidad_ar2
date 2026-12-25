@@ -1,144 +1,452 @@
 {% extends "base.html" %}
 
+{% block title %}Current Accounts Report{% endblock %}
+
 {% block content %}
 <div class="container-fluid py-4">
 
-    <h2 class="mb-4">Account Balance Dashboard</h2>
+    <!-- Header -->
+    <div class="mb-4">
+        <h2 class="erp-title-page mb-1">
+            Current Accounts Report
+        </h2>
+
+        <p class="text-muted mb-0">
+            {{ company.name }} |
+            {{ today|date:"d/m/Y" }}
+        </p>
+    </div>
+
     {% include "core/components/third_party_dashboard_nav.html" %}
 
-    <!-- KPIs -->
-    <div class="row mb-4">
+    <!-- ========================================== -->
+    <!-- CURRENT ACCOUNT KPIs -->
+    <!-- ========================================== -->
 
-        <div class="col-md-4 mb-3">
-            <div class="card shadow-sm border-0">
+    <div class="row g-3 mb-4">
+
+        <!-- Customer Balance -->
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 h-100">
                 <div class="card-body">
-                    <h6 class="text-muted text-uppercase mb-2">Customer Balance</h6>
-                    <h3 class="mb-0">${{ cc_customers_total }}</h3>
+
+                    <h6 class="text-muted text-uppercase mb-2">
+                        Customer Net Balance
+                    </h6>
+
+                    <h3 class="mb-0
+                        {% if cc_customers_total < 0 %}
+                            text-danger
+                        {% elif cc_customers_total > 0 %}
+                            text-success
+                        {% else %}
+                            text-muted
+                        {% endif %}">
+                        ${{ cc_customers_total|floatformat:2 }}
+                    </h3>
+
+                    <small class="text-muted">
+                        Customer debits minus credits
+                    </small>
+
                 </div>
             </div>
         </div>
 
-        <div class="col-md-4 mb-3">
-            <div class="card shadow-sm border-0">
+        <!-- Supplier Balance -->
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 h-100">
                 <div class="card-body">
-                    <h6 class="text-muted text-uppercase mb-2">Supplier Balance</h6>
-                    <h3 class="mb-0">${{ cc_suppliers_total }}</h3>
+
+                    <h6 class="text-muted text-uppercase mb-2">
+                        Supplier Net Balance
+                    </h6>
+
+                    <h3 class="mb-0
+                        {% if cc_suppliers_total < 0 %}
+                            text-danger
+                        {% elif cc_suppliers_total > 0 %}
+                            text-success
+                        {% else %}
+                            text-muted
+                        {% endif %}">
+                        ${{ cc_suppliers_total|floatformat:2 }}
+                    </h3>
+
+                    <small class="text-muted">
+                        Supplier credits minus debits
+                    </small>
+
                 </div>
             </div>
         </div>
 
-        <div class="col-md-4 mb-3">
-            <div class="card shadow-sm border-0">
+        <!-- Movements Today -->
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 h-100">
                 <div class="card-body">
-                    <h6 class="text-muted text-uppercase mb-2">Movements Today</h6>
-                    <h3 class="mb-0">{{ cc_movements_today_count }}</h3>
+
+                    <h6 class="text-muted text-uppercase mb-2">
+                        Movements Today
+                    </h6>
+
+                    <h3 class="mb-0">
+                        {{ cc_movements_today_count }}
+                    </h3>
+
+                    <small class="text-muted">
+                        Valid current-account movements
+                    </small>
+
                 </div>
             </div>
         </div>
 
     </div>
 
-    <!-- Movements by Type -->
+    <!-- ========================================== -->
+    <!-- MOVEMENTS BY TYPE -->
+    <!-- ========================================== -->
+
     <div class="card shadow-sm border-0 mb-4">
         <div class="card-body">
-            <h5 class="card-title mb-3">Movements by Type</h5>
 
-            <table class="table table-sm table-striped">
-                <thead>
-                    <tr>
-                        <th>Type</th>
-                        <th class="text-end">Amount</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for m in cc_movements_by_type_today %}
-                    <tr>
-                        <td>{{ m.movement_type }}</td>
-                        <td class="text-end">${{ m.total }}</td>
-                    </tr>
-                    {% empty %}
-                    <tr><td colspan="2" class="text-center text-muted">No movements today</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+            <h5 class="card-title mb-3">
+                Movements by Type Today
+            </h5>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>Movement Type</th>
+                            <th class="text-end">Amount</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for movement in cc_movements_by_type_today %}
+                        <tr>
+                            <td>
+                                {% if movement.movement_type == "DEBIT" %}
+                                    Debit
+                                {% elif movement.movement_type == "CREDIT" %}
+                                    Credit
+                                {% else %}
+                                    {{ movement.movement_type }}
+                                {% endif %}
+                            </td>
+
+                            <td class="text-end">
+                                ${{ movement.total|floatformat:2 }}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="2" class="text-center text-muted">
+                                No movements today
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+
         </div>
     </div>
 
-    <!-- Movements by Hour -->
+    <!-- ========================================== -->
+    <!-- MOVEMENTS BY HOUR -->
+    <!-- ========================================== -->
+
     <div class="card shadow-sm border-0 mb-4">
         <div class="card-body">
-            <h5 class="card-title mb-3">Movements by Hour</h5>
 
-            <table class="table table-sm table-striped">
-                <thead>
-                    <tr>
-                        <th>Hour</th>
-                        <th class="text-end">Amount</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for h in cc_movements_by_hour_today %}
-                    <tr>
-                        <td>{{ h.created_at__hour }}:00</td>
-                        <td class="text-end">${{ h.total }}</td>
-                    </tr>
-                    {% empty %}
-                    <tr><td colspan="2" class="text-center text-muted">No movements today</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+            <h5 class="card-title mb-3">
+                Movement Amount by Hour Today
+            </h5>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>Hour</th>
+                            <th class="text-end">Amount</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for movement in cc_movements_by_hour_today %}
+                        <tr>
+                            <td>
+                                {{ movement.created_at__hour }}:00
+                            </td>
+
+                            <td class="text-end">
+                                ${{ movement.total|floatformat:2 }}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="2" class="text-center text-muted">
+                                No movements today
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+
         </div>
     </div>
 
-    <!-- Top Debtors -->
+    <!-- ========================================== -->
+    <!-- TOP CUSTOMER DEBTORS -->
+    <!-- ========================================== -->
+
     <div class="card shadow-sm border-0 mb-4">
         <div class="card-body">
-            <h5 class="card-title mb-3">Top Debtors</h5>
 
-            <table class="table table-sm table-striped">
-                <thead>
-                    <tr>
-                        <th>Customer</th>
-                        <th class="text-end">Amount</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for c in top_customers_debt %}
-                    <tr>
-                        <td>{{ c.customer__name }}</td>
-                        <td class="text-end">${{ c.total }}</td>
-                    </tr>
-                    {% empty %}
-                    <tr><td colspan="2" class="text-center text-muted">No customer balances</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+            <h5 class="card-title mb-3">
+                Top Customer Debtors
+            </h5>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>Customer</th>
+                            <th class="text-end">Debit</th>
+                            <th class="text-end">Credit</th>
+                            <th class="text-end">Balance</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for customer in top_customers_debt %}
+                        <tr>
+                            <td>
+                                {{ customer.name }}
+                            </td>
+
+                            <td class="text-end">
+                                ${{ customer.total_debit|floatformat:2 }}
+                            </td>
+
+                            <td class="text-end">
+                                ${{ customer.total_credit|floatformat:2 }}
+                            </td>
+
+                            <td class="text-end fw-semibold text-danger">
+                                ${{ customer.balance|floatformat:2 }}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-center text-muted">
+                                No outstanding customer debts
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+
         </div>
     </div>
 
-    <!-- Top Creditors -->
+    <!-- ========================================== -->
+    <!-- TOP SUPPLIER CREDITORS -->
+    <!-- ========================================== -->
+
     <div class="card shadow-sm border-0 mb-4">
         <div class="card-body">
-            <h5 class="card-title mb-3">Top Creditors</h5>
 
-            <table class="table table-sm table-striped">
-                <thead>
-                    <tr>
-                        <th>Supplier</th>
-                        <th class="text-end">Amount</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for s in top_suppliers_credit %}
-                    <tr>
-                        <td>{{ s.supplier__name }}</td>
-                        <td class="text-end">${{ s.total }}</td>
-                    </tr>
-                    {% empty %}
-                    <tr><td colspan="2" class="text-center text-muted">No supplier balances</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+            <h5 class="card-title mb-3">
+                Top Supplier Creditors
+            </h5>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>Supplier</th>
+                            <th class="text-end">Debit</th>
+                            <th class="text-end">Credit</th>
+                            <th class="text-end">Balance</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for supplier in top_suppliers_credit %}
+                        <tr>
+                            <td>
+                                {{ supplier.name }}
+                            </td>
+
+                            <td class="text-end">
+                                ${{ supplier.total_debit|floatformat:2 }}
+                            </td>
+
+                            <td class="text-end">
+                                ${{ supplier.total_credit|floatformat:2 }}
+                            </td>
+
+                            <td class="text-end fw-semibold text-danger">
+                                ${{ supplier.balance|floatformat:2 }}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-center text-muted">
+                                No outstanding supplier balances
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- CUSTOMER ACCOUNT ACTIVITY -->
+    <!-- ========================================== -->
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+
+            <h5 class="card-title mb-3">
+                Customer Account Activity
+            </h5>
+
+            <p class="text-muted small">
+                Accounts ordered by their last recorded movement.
+                This is not a debt aging analysis.
+            </p>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>Customer</th>
+                            <th>Last Movement</th>
+                            <th class="text-end">Balance</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for customer in customers_aging %}
+                        <tr>
+                            <td>
+                                {{ customer.name }}
+                            </td>
+
+                            <td>
+                                {% if customer.last_movement_date %}
+                                    {{ customer.last_movement_date|date:"d/m/Y" }}
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+
+                            <td class="text-end
+                                {% if customer.balance < 0 %}
+                                    text-success
+                                {% elif customer.balance > 0 %}
+                                    text-danger
+                                {% endif %}">
+                                ${{ customer.balance|floatformat:2 }}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="3" class="text-center text-muted">
+                                No customer accounts
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- SUPPLIER ACCOUNT ACTIVITY -->
+    <!-- ========================================== -->
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+
+            <h5 class="card-title mb-3">
+                Supplier Account Activity
+            </h5>
+
+            <p class="text-muted small">
+                Accounts ordered by their last recorded movement.
+                This is not a debt aging analysis.
+            </p>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>Supplier</th>
+                            <th>Last Movement</th>
+                            <th class="text-end">Balance</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for supplier in suppliers_aging %}
+                        <tr>
+                            <td>
+                                {{ supplier.name }}
+                            </td>
+
+                            <td>
+                                {% if supplier.last_movement_date %}
+                                    {{ supplier.last_movement_date|date:"d/m/Y" }}
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+
+                            <td class="text-end
+                                {% if supplier.balance < 0 %}
+                                    text-success
+                                {% elif supplier.balance > 0 %}
+                                    text-danger
+                                {% endif %}">
+                                ${{ supplier.balance|floatformat:2 }}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="3" class="text-center text-muted">
+                                No supplier accounts
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+
         </div>
     </div>
 
