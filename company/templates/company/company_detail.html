@@ -2,58 +2,222 @@
 
 {% block content %}
 
-<h2 class="erp-title-page">Company — {{ company.name }}</h2>
+<div class="container-fluid">
 
-<div class="erp-card p-4">
+    <!-- ========================================= -->
+    <!-- HEADER -->
+    <!-- ========================================= -->
 
-    <div class="row g-3">
+    <div class="d-flex justify-content-between align-items-center mb-4">
 
-        <div class="col-md-6">
-            <label class="text-muted">Name</label>
-            <p>{{ company.name }}</p>
-        </div>
+        <div>
+            <h2 class="erp-title-page mb-1">
+                Company — {{ company.name }}
+            </h2>
 
-        <div class="col-md-6">
-            <label class="text-muted">CUIT</label>
-            <p>{{ company.tax_id }}</p>
-        </div>
-
-        <div class="col-md-6">
-            <label class="text-muted">AFIP Category</label>
-            <p>{{ company.get_afip_category_display }}</p>
-        </div>
-
-        <div class="col-md-6">
-            <label class="text-muted">Address</label>
-            <p>{{ company.address }}</p>
-        </div>
-
-        <div class="col-md-4">
-            <label class="text-muted">City</label>
-            <p>{{ company.city }}</p>
-        </div>
-
-        <div class="col-md-4">
-            <label class="text-muted">Province</label>
-            <p>{{ company.province }}</p>
-        </div>
-
-        <div class="col-md-4">
-            <label class="text-muted">Active</label>
-            <p>
-                {% if company.is_active %}
-                    <span class="badge bg-success">Yes</span>
-                {% else %}
-                    <span class="badge bg-secondary">No</span>
-                {% endif %}
+            <p class="text-muted mb-0">
+                Company information and administration
             </p>
+        </div>
+
+        <a
+            href="{% url 'company:company_list' %}"
+            class="btn btn-outline-secondary"
+        >
+            <i class="bi bi-arrow-left"></i>
+            Back to Companies
+        </a>
+
+    </div>
+
+
+    <!-- ========================================= -->
+    <!-- COMPANY INFORMATION -->
+    <!-- ========================================= -->
+
+    <div class="erp-card p-4 mb-4">
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+
+            <h5 class="mb-0">
+                Company Information
+            </h5>
+
+            {% if can_manage_company %}
+                <a
+                    href="{% url 'company:company_edit' company.id %}"
+                    class="btn btn-primary btn-sm"
+                >
+                    <i class="bi bi-pencil-square"></i>
+                    Edit Company
+                </a>
+            {% endif %}
+
+        </div>
+
+        <div class="row g-3">
+
+            <div class="col-md-6">
+                <label class="text-muted">Name</label>
+                <p>{{ company.name }}</p>
+            </div>
+
+            <div class="col-md-6">
+                <label class="text-muted">CUIT</label>
+                <p>{{ company.tax_id }}</p>
+            </div>
+
+            <div class="col-md-6">
+                <label class="text-muted">AFIP Category</label>
+                <p>{{ company.get_afip_category_display }}</p>
+            </div>
+
+            <div class="col-md-6">
+                <label class="text-muted">Address</label>
+                <p>{{ company.address }}</p>
+            </div>
+
+            <div class="col-md-4">
+                <label class="text-muted">City</label>
+                <p>{{ company.city }}</p>
+            </div>
+
+            <div class="col-md-4">
+                <label class="text-muted">Province</label>
+                <p>{{ company.province }}</p>
+            </div>
+
+            <div class="col-md-4">
+                <label class="text-muted">Active</label>
+
+                <p>
+                    {% if company.is_active %}
+                        <span class="badge bg-success">
+                            Yes
+                        </span>
+                    {% else %}
+                        <span class="badge bg-secondary">
+                            No
+                        </span>
+                    {% endif %}
+                </p>
+            </div>
+
         </div>
 
     </div>
 
-    <div class="mt-4 d-flex justify-content-between">
-        <a href="{% url 'company:company_list' %}" class="btn btn-secondary">Back</a>
-        <a href="{% url 'company:company_tax_profile_edit' company.id %}" class="btn btn-primary">Edit</a>
+
+    <!-- ========================================= -->
+    <!-- COMPANY MODULES -->
+    <!-- ========================================= -->
+
+    <div class="erp-card p-4">
+
+        <h5 class="mb-3">
+            Company Modules
+        </h5>
+
+        <div class="row g-3">
+
+            <!-- ACTIVITIES -->
+
+            <div class="col-md-4">
+
+                <div class="card h-100">
+
+                    <div class="card-body">
+
+                        <h6>
+                            <i class="bi bi-list-task me-2"></i>
+                            Activities
+                        </h6>
+
+                        <p class="text-muted small">
+                            Business activities and jurisdictions.
+                        </p>
+
+                        <a
+                            href="{% url 'company:company_activity_list' company.id %}"
+                            class="btn btn-outline-primary btn-sm"
+                        >
+                            View Activities
+                        </a>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- TAX PROFILE -->
+
+            <div class="col-md-4">
+
+                <div class="card h-100">
+
+                    <div class="card-body">
+
+                        <h6>
+                            <i class="bi bi-file-earmark-text me-2"></i>
+                            Tax Profile
+                        </h6>
+
+                        <p class="text-muted small">
+                            Tax registration and fiscal information.
+                        </p>
+
+                        <a
+                            href="{% url 'company:company_tax_profile' company.id %}"
+                            class="btn btn-outline-primary btn-sm"
+                        >
+                            View Tax Profile
+                        </a>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- USERS -->
+
+            {% if can_manage_company %}
+
+                <div class="col-md-4">
+
+                    <div class="card h-100">
+
+                        <div class="card-body">
+
+                            <h6>
+                                <i class="bi bi-people me-2"></i>
+                                Users & Permissions
+                            </h6>
+
+                            <p class="text-muted small">
+                                Manage company users and their roles.
+                            </p>
+
+                            <a
+                                href="{% url 'company:company_user_list' company.id %}"
+                                class="btn btn-outline-primary btn-sm"
+                            >
+                                Manage Users
+                            </a>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            {% endif %}
+
+        </div>
+
     </div>
 
 </div>

@@ -41,6 +41,8 @@ Thumbs.db
 *.txt
 *.bak
 *.tmp
+*.docx
+
 
 # ============================================
 # DBEAVER (NO DEBE ESTAR EN EL REPO)

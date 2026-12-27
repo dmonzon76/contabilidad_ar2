@@ -3,7 +3,7 @@
 <aside class="erp-sidebar bg-light border-end">
 
     <div class="p-3">
-        <h5 class="text-muted">Modules</h5>
+        <h5 class="text-muted">ERP Modules</h5>
     </div>
 
     <ul class="nav flex-column">
@@ -11,43 +11,57 @@
         <!-- Main Dashboard -->
         <li class="nav-item">
             <a class="nav-link" href="{% url 'main_dashboard' %}">
-                <i class="bi bi-speedometer2"></i> Main Dashboard
+                <i class="bi bi-speedometer2"></i>
+                Main Dashboard
             </a>
         </li>
 
-        {% get_modules as MODULES %}
+        {% get_modules as modules %}
 
-        {% for m in MODULES %}
-            {% if not m.requires_company or request.session.active_company_id %}
+        {% regroup modules by category as categories %}
 
-                <!-- Section Title -->
-                <li class="nav-item mt-3 px-3 text-muted small">
-                    {{ m.name }}
-                </li>
+        {% for category in categories %}
 
-                <!-- Module Link -->
+            <!-- Category -->
+            <li class="nav-item mt-3 px-3 text-muted small">
+                {{ category.grouper }}
+            </li>
+
+            <!-- Modules -->
+            {% for module in category.list %}
+
                 <li class="nav-item">
-                    <a class="nav-link"
-                       href="{% if m.requires_company %}
-                                {% url m.url request.session.active_company_id %}
-                             {% else %}
-                                {% url m.url %}
-                             {% endif %}">
-                        <i class="{{ m.icon }}"></i> {{ m.name }}
+                    <a
+                        class="nav-link"
+                        href="{{ module.url }}"
+                        title="{{ module.description }}"
+                    >
+                        {% if module.icon %}
+                            <i class="{{ module.icon }}"></i>
+                        {% else %}
+                            <i class="bi bi-grid"></i>
+                        {% endif %}
+
+                        {{ module.name }}
                     </a>
                 </li>
 
-            {% endif %}
+            {% endfor %}
+
         {% endfor %}
 
-        <!-- System Section -->
+        <!-- System -->
         <li class="nav-item mt-3 px-3 text-muted small">
             System
         </li>
 
         <li class="nav-item">
-            <a class="nav-link" href="{% url 'company:company_select' %}">
-                <i class="bi bi-arrow-left-right"></i> Change Company
+            <a
+                class="nav-link"
+                href="{% url 'company:company_select' %}"
+            >
+                <i class="bi bi-arrow-left-right"></i>
+                Change Company
             </a>
         </li>
 

@@ -2,7 +2,10 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
 from company.models import Company, CompanyProfile, CompanyUser
-from core.utils.company_access import user_has_access
+from core.utils.company_access import (
+    user_can_manage_company,
+    user_has_access,
+)
 
 
 @login_required
@@ -49,28 +52,40 @@ def company_create(request):
 
 @login_required
 def company_detail(request, company_id):
-    company = get_object_or_404(Company, id=company_id)
+    company = get_object_or_404(
+        Company,
+        id=company_id,
+    )
 
-    # Seguridad multi-company
     if not user_has_access(request, company):
-        return render(request, "errors/403.html", status=403)
+        return render(
+            request,
+            "errors/403.html",
+            status=403,
+        )
+
+    can_manage_company = user_can_manage_company(
+        request,
+        company,
+    )
 
     return render(
         request,
         "company/company_detail.html",
         {
             "company": company,
+            "can_manage_company": can_manage_company,
         },
     )
-
 
 @login_required
 def company_edit(request, company_id):
     company = get_object_or_404(Company, id=company_id)
 
-    if not user_has_access(request, company):
+    if not user_can_manage_company(request, company):
         return render(request, "errors/403.html", status=403)
 
+    
     if request.method == "POST":
         company.name = request.POST.get("name")
         company.tax_id = request.POST.get("tax_id")

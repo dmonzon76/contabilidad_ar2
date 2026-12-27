@@ -7,6 +7,53 @@ from accounting.models.period import Period
 from core.utils.company_access import user_has_access
 
 # ============================================================
+# ACCOUNTING PERMISSIONS
+# ============================================================
+
+
+def can_view_accounting(request, company):
+    if not request.user.is_authenticated:
+        return False
+
+    if request.user.is_superuser:
+        return True
+
+    if not user_has_access(request, company):
+        return False
+
+    return request.user.companyuser_set.filter(
+        company=company,
+        is_active=True,
+        can_view_accounting=True,
+    ).exists()
+
+
+def can_edit_accounting(request, company):
+    if not request.user.is_authenticated:
+        return False
+
+    if request.user.is_superuser:
+        return True
+
+    if not user_has_access(request, company):
+        return False
+
+    return request.user.companyuser_set.filter(
+        company=company,
+        is_active=True,
+        can_edit_accounting=True,
+    ).exists()
+
+
+def permission_denied(request):
+    return render(
+        request,
+        "errors/403.html",
+        status=403,
+    )
+
+
+# ============================================================
 # ACCOUNTS
 # ============================================================
 
@@ -14,10 +61,14 @@ from core.utils.company_access import user_has_access
 @login_required
 def account_list(request):
     company = request.active_company
-    if not company or not user_has_access(request, company):
-        return render(request, "errors/403.html", status=403)
 
-    accounts = Account.objects.filter(company=company, parent__isnull=True).order_by("code")
+    if not company or not can_view_accounting(request, company):
+        return permission_denied(request)
+
+    accounts = Account.objects.filter(
+        company=company,
+        parent__isnull=True,
+    ).order_by("code")
 
     return render(
         request,
@@ -32,16 +83,20 @@ def account_list(request):
 @login_required
 def account_create(request):
     company = request.active_company
-    if not company or not user_has_access(request, company):
-        return render(request, "errors/403.html", status=403)
+
+    if not company or not can_edit_accounting(request, company):
+        return permission_denied(request)
 
     if request.method == "POST":
         form = AccountForm(request.POST)
+
         if form.is_valid():
-            acc = form.save(commit=False)
-            acc.company = company
-            acc.save()
+            account = form.save(commit=False)
+            account.company = company
+            account.save()
+
             return redirect("accounting:account_list")
+
     else:
         form = AccountForm()
 
@@ -58,16 +113,26 @@ def account_create(request):
 @login_required
 def account_edit(request, account_id):
     company = request.active_company
-    if not company or not user_has_access(request, company):
-        return render(request, "errors/403.html", status=403)
 
-    account = get_object_or_404(Account, id=account_id, company=company)
+    if not company or not can_edit_accounting(request, company):
+        return permission_denied(request)
+
+    account = get_object_or_404(
+        Account,
+        id=account_id,
+        company=company,
+    )
 
     if request.method == "POST":
-        form = AccountForm(request.POST, instance=account)
+        form = AccountForm(
+            request.POST,
+            instance=account,
+        )
+
         if form.is_valid():
             form.save()
             return redirect("accounting:account_list")
+
     else:
         form = AccountForm(instance=account)
 
@@ -85,10 +150,15 @@ def account_edit(request, account_id):
 @login_required
 def account_delete(request, account_id):
     company = request.active_company
-    if not company or not user_has_access(request, company):
-        return render(request, "errors/403.html", status=403)
 
-    account = get_object_or_404(Account, id=account_id, company=company)
+    if not company or not can_edit_accounting(request, company):
+        return permission_denied(request)
+
+    account = get_object_or_404(
+        Account,
+        id=account_id,
+        company=company,
+    )
 
     if account.children.exists():
         return render(
@@ -101,27 +171,37 @@ def account_delete(request, account_id):
         )
 
     account.delete()
+
     return redirect("accounting:account_list")
 
 
 @login_required
 def account_add_child(request, parent_id):
     company = request.active_company
-    if not company or not user_has_access(request, company):
-        return render(request, "errors/403.html", status=403)
 
-    parent = get_object_or_404(Account, id=parent_id, company=company)
+    if not company or not can_edit_accounting(request, company):
+        return permission_denied(request)
+
+    parent = get_object_or_404(
+        Account,
+        id=parent_id,
+        company=company,
+    )
 
     if request.method == "POST":
         form = AccountForm(request.POST)
+
         if form.is_valid():
             child = form.save(commit=False)
             child.parent = parent
             child.company = company
             child.save()
+
             return redirect("accounting:account_list")
+
     else:
         existing_children = parent.children.order_by("code")
+
         if existing_children.exists():
             last_code = existing_children.last().code
             last_segment = int(last_code.split(".")[-1])
@@ -148,18 +228,21 @@ def account_add_child(request, parent_id):
 
 
 # ============================================================
-# PERIODS (ANUALES)
+# PERIODS
 # ============================================================
 
 
 @login_required
 def period_list(request):
     company = request.active_company
-    if not company or not user_has_access(request, company):
-        return render(request, "errors/403.html", status=403)
+
+    if not company or not can_view_accounting(request, company):
+        return permission_denied(request)
 
     periods = (
-        Period.objects.filter(fiscal_year__company=company)
+        Period.objects.filter(
+            fiscal_year__company=company,
+        )
         .select_related("fiscal_year")
         .order_by("fiscal_year__start_date")
     )
@@ -177,34 +260,55 @@ def period_list(request):
 @login_required
 def period_open(request, period_id):
     company = request.active_company
-    if not company or not user_has_access(request, company):
-        return render(request, "errors/403.html", status=403)
 
-    period = get_object_or_404(Period, id=period_id, fiscal_year__company=company)
+    if not company or not can_edit_accounting(request, company):
+        return permission_denied(request)
+
+    period = get_object_or_404(
+        Period,
+        id=period_id,
+        fiscal_year__company=company,
+    )
+
     period.status = "OPEN"
     period.save()
+
     return redirect("accounting:period_list")
 
 
 @login_required
 def period_close(request, period_id):
     company = request.active_company
-    if not company or not user_has_access(request, company):
-        return render(request, "errors/403.html", status=403)
 
-    period = get_object_or_404(Period, id=period_id, fiscal_year__company=company)
+    if not company or not can_edit_accounting(request, company):
+        return permission_denied(request)
+
+    period = get_object_or_404(
+        Period,
+        id=period_id,
+        fiscal_year__company=company,
+    )
+
     period.status = "CLOSED"
     period.save()
+
     return redirect("accounting:period_list")
 
 
 @login_required
 def period_lock(request, period_id):
     company = request.active_company
-    if not company or not user_has_access(request, company):
-        return render(request, "errors/403.html", status=403)
 
-    period = get_object_or_404(Period, id=period_id, fiscal_year__company=company)
+    if not company or not can_edit_accounting(request, company):
+        return permission_denied(request)
+
+    period = get_object_or_404(
+        Period,
+        id=period_id,
+        fiscal_year__company=company,
+    )
+
     period.status = "LOCKED"
     period.save()
+
     return redirect("accounting:period_list")

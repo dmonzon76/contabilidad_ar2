@@ -35,7 +35,10 @@ class ActiveCompanyMiddleware:
 
         if company_id:
             try:
-                request.active_company = request.user.companyuser_set.get(company_id=company_id).company
+                request.active_company = request.user.companyuser_set.get(
+                    company_id=company_id,
+                    is_active=True,
+                ).company
             except CompanyUser.DoesNotExist:
                 request.active_company = None
         else:
@@ -80,4 +83,4 @@ def get_active_company_from_request(request):
         .select_related("company")
         .first()
     )
-    return company_user.company if company_user else company
+    return company_user.company if company_user else None

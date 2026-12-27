@@ -3,14 +3,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from company.forms.user import CompanyUserForm
 from company.models import Company, CompanyUser
-from core.utils.company_access import user_has_access
+from core.utils.company_access import user_can_manage_company
 
 
 @login_required
 def company_user_list(request, company_id):
     company = get_object_or_404(Company, id=company_id)
 
-    if not user_has_access(request, company):
+    if not user_can_manage_company(request, company):
         return render(request, "errors/403.html", status=403)
 
     users = CompanyUser.objects.filter(company=company)
@@ -29,7 +29,7 @@ def company_user_list(request, company_id):
 def company_user_create(request, company_id):
     company = get_object_or_404(Company, id=company_id)
 
-    if not user_has_access(request, company):
+    if not user_can_manage_company(request, company):
         return render(request, "errors/403.html", status=403)
 
     if request.method == "POST":
@@ -55,7 +55,7 @@ def company_user_create(request, company_id):
 def company_user_edit(request, company_id, user_id):
     company = get_object_or_404(Company, id=company_id)
 
-    if not user_has_access(request, company):
+    if not user_can_manage_company(request, company):
         return render(request, "errors/403.html", status=403)
 
     user = get_object_or_404(CompanyUser, id=user_id, company=company)
@@ -83,7 +83,7 @@ def company_user_edit(request, company_id, user_id):
 def company_user_delete(request, company_id, user_id):
     company = get_object_or_404(Company, id=company_id)
 
-    if not user_has_access(request, company):
+    if not user_can_manage_company(request, company):
         return render(request, "errors/403.html", status=403)
 
     user = get_object_or_404(CompanyUser, id=user_id, company=company)
