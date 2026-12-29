@@ -375,12 +375,14 @@
             Credit Notes
         </strong>
 
-        <a
-            href="{% url 'sales:credit_note_create' sale.pk %}"
-            class="btn btn-warning btn-sm"
-        >
-            Create Credit Note
-        </a>
+       {% if can_create_credit_notes %}
+    <a
+        href="{% url 'sales:credit_note_create' sale.pk %}"
+        class="btn btn-warning btn-sm"
+    >
+        Create Credit Note
+    </a>
+        {% endif %}
 
     </div>
 

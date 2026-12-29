@@ -12,6 +12,7 @@ from django.views.generic import CreateView, DetailView, ListView
 from accounting.models import AccountMovement, JournalEntry
 from accounting.services import AccountingService
 from accounting.utils.period_validation import NoOpenPeriodError, get_open_period_for_date
+from core.services.module_permission_service import ModulePermissionService
 from inventory.integration import update_inventory_from_sale, validate_inventory_before_issue
 from inventory.models import InventoryMovement
 from sales.forms.sale import SaleForm
@@ -80,7 +81,16 @@ class SaleWorkspaceView(DetailView):
             sale=sale,
         ).order_by("-id")
 
+        context["can_create_credit_notes"] = (
+            ModulePermissionService.has_permission(
+                self.request.user,
+                "SALES",
+                "create",
+            )
+        )
+
         return context
+       
 
 
 # ============================================================

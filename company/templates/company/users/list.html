@@ -1,34 +1,104 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h2 class="erp-title-page">Users — {{ company.name }}</h2>
+<div class="container py-4">
 
-<a href="{% url 'company:company_user_create' company_id=company.id %}" class="btn btn-primary mb-3">
-    + Add User
-</a>
+    <div class="d-flex justify-content-between align-items-center mb-4">
 
-<table class="table table-striped">
-    <thead>
-        <tr>
-            <th>User</th>
-            <th>Role</th>
-            <th>Active</th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for cu in users %}
-        <tr>
-            <td>{{ cu.user.username }}</td>
-            <td>{{ cu.get_role_display }}</td>
-            <td>{{ cu.is_active }}</td>
-            <td>
-                <a href="{% url 'company:company_user_edit' company_id=company.id user_id=cu.id %}" class="btn btn-sm btn-secondary">Edit</a>
-                <a href="{% url 'company:company_user_delete' company_id=company.id user_id=cu.id %}" class="btn btn-sm btn-danger">Delete</a>
-            </td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
+        <h2 class="erp-title-page mb-0">
+            Users — {{ company.name }}
+        </h2>
 
+        {% if can_create_users %}
+            <a
+                href="{% url 'company:company_user_create' company_id=company.id %}"
+                class="btn btn-primary"
+            >
+                + Add User
+            </a>
+        {% endif %}
+
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+
+            <div class="table-responsive">
+                <table class="table table-striped table-hover align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Full Name</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for cu in users %}
+                            <tr>
+
+                                <td>
+                                    <strong>{{ cu.user.username }}</strong>
+                                </td>
+
+                                <td>
+                                    {{ cu.user.get_full_name|default:"—" }}
+                                </td>
+
+                                <td>
+                                    {{ cu.get_role_display }}
+                                </td>
+
+                                <td>
+                                    {% if cu.is_active %}
+                                        <span class="badge bg-success">
+                                            Active
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">
+                                            Inactive
+                                        </span>
+                                    {% endif %}
+                                </td>
+
+                                <td class="text-end">
+
+                                    <a
+                                        href="{% url 'company:company_user_edit' company_id=company.id user_id=cu.id %}"
+                                        class="btn btn-sm btn-outline-primary"
+                                    >
+                                        Edit
+                                    </a>
+
+                                    <a
+                                        href="{% url 'company:company_user_delete' company_id=company.id user_id=cu.id %}"
+                                        class="btn btn-sm btn-outline-danger"
+                                    >
+                                        Delete
+                                    </a>
+
+                                </td>
+
+                            </tr>
+
+                        {% empty %}
+                            <tr>
+                                <td colspan="5"
+                                    class="text-center text-muted py-4">
+                                    No users assigned to this company.
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+</div>
 {% endblock %}

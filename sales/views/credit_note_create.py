@@ -2,11 +2,14 @@ from decimal import Decimal
 
 from django import forms
 from django.contrib import messages
-from django.core.exceptions import ValidationError
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
+from core.middleware.active_company import get_active_company_from_request
+from core.services.module_permission_service import ModulePermissionService
 from sales.forms.credit_note import CreditNoteForm
 from sales.models import (
     CreditNote,
@@ -15,7 +18,7 @@ from sales.models import (
 )
 
 
-class CreditNoteCreateView(View):
+class CreditNoteCreateView(LoginRequiredMixin, View):
     template_name = "credit_notes/create.html"
     quantity_field = forms.DecimalField(
         max_digits=18,
@@ -24,11 +27,29 @@ class CreditNoteCreateView(View):
         required=False,
     )
 
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+
+        if not ModulePermissionService.has_permission(
+            request.user,
+            "SALES",
+            "create",
+        ):
+            raise PermissionDenied("You do not have permission to create credit notes.")
+
+        return super().dispatch(request, *args, **kwargs)
+
     def get_sale(self, request, sale_id):
+        company = get_active_company_from_request(request)
+
+        if company is None:
+            raise PermissionDenied("No active company selected.")
+
         return get_object_or_404(
             Sale,
             pk=sale_id,
-            company_id=request.session.get("active_company_id"),
+            company=company,
         )
 
     def render_form(self, request, sale, form):
@@ -95,8 +116,7 @@ class CreditNoteCreateView(View):
             if quantity > sale_item.available_to_return:
                 form.add_error(
                     None,
-                    f"{sale_item.description}: only "
-                    f"{sale_item.available_to_return} can be returned.",
+                    f"{sale_item.description}: only {sale_item.available_to_return} can be returned.",
                 )
                 continue
 
@@ -112,10 +132,7 @@ class CreditNoteCreateView(View):
         for sale_item, quantity in requested_items:
             line_subtotal = quantity * sale_item.unit_price
             if sale_item.tax and sale_item.tax.is_vat:
-                line_subtotal += (
-                    line_subtotal
-                    * (sale_item.tax.rate / Decimal("100"))
-                )
+                line_subtotal += line_subtotal * (sale_item.tax.rate / Decimal("100"))
             total += line_subtotal
         total = total.quantize(Decimal("0.01"))
 

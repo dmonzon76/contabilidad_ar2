@@ -33,6 +33,21 @@ def product_list(request):
         {
             "products": products,
             "active_company": company,
+            "can_create_products": ModulePermissionService.has_permission(
+                request.user,
+                "PRODUCTS",
+                "create",
+            ),
+            "can_update_products": ModulePermissionService.has_permission(
+                request.user,
+                "PRODUCTS",
+                "update",
+            ),
+            "can_delete_products": ModulePermissionService.has_permission(
+                request.user,
+                "PRODUCTS",
+                "delete",
+            ),
         },
     )
 
