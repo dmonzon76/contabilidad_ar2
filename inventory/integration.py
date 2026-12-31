@@ -525,3 +525,96 @@ def update_inventory_from_credit_note(credit_note):
                 "inventory_value",
             ]
         )
+
+
+@transaction.atomic
+def update_inventory_from_supplier_credit_note(credit_note):
+    """
+    Register returned products against the current moving weighted average.
+
+    Returns the inventory cost removed for each credit-note line.
+    """
+    company = credit_note.company
+    location = get_default_location(company)
+
+    return_lines = list(
+        credit_note.lines.filter(
+            reason="RETURN",
+        )
+        .select_related(
+            "purchase_line",
+            "purchase_line__product",
+        )
+        .order_by("id")
+    )
+
+    if not return_lines:
+        return {}
+
+    if location is None:
+        raise ValidationError(
+            "Cannot register supplier credit note inventory. No inventory location configured."
+        )
+
+    strategy = get_valuation_strategy(company)
+    cost_decimal_places = get_inventory_cost_decimal_places(company)
+    removed_costs = {}
+
+    for line in return_lines:
+        product = line.purchase_line.product
+
+        if product is None or product.is_service:
+            raise ValidationError(
+                "Supplier credit note returns require a stock product."
+            )
+
+        try:
+            inventory_item = InventoryItem.objects.select_for_update().get(
+                company=company,
+                product=product,
+                location=location,
+            )
+        except InventoryItem.DoesNotExist as exc:
+            raise ValidationError(
+                f'Product "{product.name}" is not registered in inventory.'
+            ) from exc
+
+        _prepare_existing_inventory_item_for_ppp(inventory_item)
+
+        valuation = strategy.calculate_outbound(
+            current_quantity=inventory_item.quantity,
+            current_average_cost=inventory_item.average_cost,
+            outgoing_quantity=line.quantity,
+            cost_decimal_places=cost_decimal_places,
+        )
+
+        InventoryMovement.objects.create(
+            company=company,
+            item=inventory_item,
+            movement_type="OUT",
+            valuation_method=valuation.valuation_method,
+            quantity=line.quantity,
+            unit_cost=valuation.movement_unit_cost,
+            quantity_before=valuation.quantity_before,
+            quantity_after=valuation.quantity_after,
+            average_cost_before=valuation.average_cost_before,
+            average_cost_after=valuation.average_cost_after,
+            inventory_value_before=valuation.inventory_value_before,
+            inventory_value_after=valuation.inventory_value_after,
+            purchase=credit_note.purchase,
+            note=f"Supplier Credit Note {credit_note.number}",
+        )
+
+        inventory_item.refresh_from_db()
+        inventory_item.average_cost = valuation.average_cost_after
+        inventory_item.inventory_value = valuation.inventory_value_after
+        inventory_item.save(
+            update_fields=[
+                "average_cost",
+                "inventory_value",
+            ]
+        )
+
+        removed_costs[line.pk] = valuation.movement_total_cost
+
+    return removed_costs

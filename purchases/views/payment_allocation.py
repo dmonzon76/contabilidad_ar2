@@ -1,8 +1,9 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
+from core.services.module_permission_service import ModulePermissionService
 from purchases.forms.payment_allocation import PaymentAllocationForm
 from purchases.models.payment import Payment
 from purchases.models.payment_allocation import PaymentAllocation
@@ -19,6 +20,16 @@ class PaymentAllocationView(LoginRequiredMixin, View):
     """
 
     template_name = "purchases/purchases/payment_allocation.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        if not ModulePermissionService.has_permission(
+            request.user,
+            "PURCHASES",
+            "create",
+        ):
+            raise PermissionDenied
+
+        return super().dispatch(request, *args, **kwargs)
 
     def get_payment(self, request, pk):
         company = request.active_company

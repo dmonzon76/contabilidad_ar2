@@ -8,9 +8,7 @@ from purchases.views.payment import (
 from purchases.views.payment_allocation import PaymentAllocationView
 from purchases.views.purchase import (
     PurchaseCreateView,
-    PurchaseDeleteView,
     PurchaseListView,
-    PurchaseUpdateView,
     PurchaseWorkspaceView,
     purchase_recalculate,
 )
@@ -19,6 +17,11 @@ from purchases.views.supplier import (
     supplier_edit,
     supplier_list,
     supplier_tax_edit,
+)
+from purchases.views.supplier_credit_note import (
+    SupplierCreditNoteCreateView,
+    SupplierCreditNoteDetailView,
+    SupplierCreditNoteListView,
 )
 from purchases.views.supplier_payment import SupplierPaymentCreateView
 
@@ -31,9 +34,23 @@ urlpatterns = [
     path("", PurchaseListView.as_view(), name="purchase_list"),
     path("<int:pk>/", PurchaseWorkspaceView.as_view(), name="purchase_workspace"),
     path("new/", PurchaseCreateView.as_view(), name="purchase_create"),
-    path("<int:pk>/edit/", PurchaseUpdateView.as_view(), name="purchase_edit"),
-    path("<int:pk>/delete/", PurchaseDeleteView.as_view(), name="purchase_delete"),
     path("recalculate/", purchase_recalculate, name="purchase_recalculate"),
+    # Supplier credit notes
+    path(
+        "supplier-credit-notes/",
+        SupplierCreditNoteListView.as_view(),
+        name="supplier_credit_note_list",
+    ),
+    path(
+        "supplier-credit-notes/<int:pk>/",
+        SupplierCreditNoteDetailView.as_view(),
+        name="supplier_credit_note_detail",
+    ),
+    path(
+        "<int:purchase_id>/supplier-credit-notes/new/",
+        SupplierCreditNoteCreateView.as_view(),
+        name="supplier_credit_note_create",
+    ),
     # Suppliers
     path("suppliers/", supplier_list, name="supplier_list"),
     path("suppliers/new/", supplier_create, name="supplier_create"),

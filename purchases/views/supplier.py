@@ -1,16 +1,27 @@
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 
 from core.middleware.active_company import get_active_company_from_request
+from core.services.module_permission_service import ModulePermissionService
 from fiscal.forms.thirdparty_tax_profile import ThirdPartyTaxProfileForm
 from fiscal.models.thirdparty_tax import ThirdPartyTaxProfile
 from suppliers.forms.supplier import SupplierForm
 from suppliers.models import Supplier
 
 
+def check_supplier_permission(request, action):
+    if not ModulePermissionService.has_permission(
+        request.user,
+        "PURCHASES",
+        action,
+    ):
+        raise PermissionDenied
+
 @login_required
 def supplier_create(request):
+    check_supplier_permission(request, "create")
     company = get_active_company_from_request(request)
 
     if request.method == "POST":
@@ -38,6 +49,7 @@ def supplier_create(request):
 
 @login_required
 def supplier_list(request):
+    check_supplier_permission(request, "view")
     company = get_active_company_from_request(request)
     suppliers = Supplier.objects.filter(company=company).order_by("name")
     return render(request, "purchases/supplier_list.html", {"suppliers": suppliers})
@@ -65,6 +77,7 @@ def supplier_edit(request, supplier_id):
 
 @login_required
 def supplier_tax_edit(request, supplier_id):
+    check_supplier_permission(request, "update")
     company = get_active_company_from_request(request)
     supplier = get_object_or_404(Supplier, id=supplier_id, company=company)
 

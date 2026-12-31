@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>Register Supplier Credit Note</h2>
+    <p class="text-muted">
+        Purchase {{ purchase.invoice_number }} — {{ purchase.supplier.name }}
+    </p>
+
+    <form method="post" class="erp-card p-3">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <label for="{{ form.number.id_for_label }}" class="form-label">Credit note number</label>
+                {{ form.number }}
+                {{ form.number.errors }}
+            </div>
+            <div class="col-md-4">
+                <label for="{{ form.date.id_for_label }}" class="form-label">Date</label>
+                {{ form.date }}
+                {{ form.date.errors }}
+            </div>
+            <div class="col-md-12">
+                <label for="{{ form.reason.id_for_label }}" class="form-label">Reason</label>
+                {{ form.reason }}
+                {{ form.reason.errors }}
+            </div>
+        </div>
+
+        <h4>Purchase lines</h4>
+        <p class="text-muted">Enter net credit amounts. Add VAT separately; the note total includes VAT and perceptions.</p>
+        {{ line_formset.management_form }}
+        {{ line_formset.non_form_errors }}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th>Purchase line</th>
+                        <th>Reason</th>
+                        <th>Returned quantity</th>
+                        <th>Net amount</th>
+                        <th>VAT</th>
+                        <th>VAT amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for line_form in line_formset %}
+                    <tr>
+                        <td>{{ line_form.purchase_line }}{{ line_form.purchase_line.errors }}</td>
+                        <td>{{ line_form.reason }}{{ line_form.reason.errors }}</td>
+                        <td>{{ line_form.quantity }}{{ line_form.quantity.errors }}</td>
+                        <td>{{ line_form.amount }}{{ line_form.amount.errors }}</td>
+                        <td>{{ line_form.tax }}{{ line_form.tax.errors }}</td>
+                        <td>{{ line_form.tax_amount }}{{ line_form.tax_amount.errors }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <h4>Perceptions</h4>
+        {{ perception_formset.management_form }}
+        {{ perception_formset.non_form_errors }}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th>Tax</th>
+                        <th>Jurisdiction</th>
+                        <th>Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for perception_form in perception_formset %}
+                    <tr>
+                        <td>{{ perception_form.tax }}{{ perception_form.tax.errors }}</td>
+                        <td>{{ perception_form.jurisdiction }}{{ perception_form.jurisdiction.errors }}</td>
+                        <td>{{ perception_form.amount }}{{ perception_form.amount.errors }}</td>
+                    </tr>
+                    {% endfor %}
+                    <tr id="perception-empty-form" class="d-none">
+                        <td>{{ perception_formset.empty_form.tax }}</td>
+                        <td>{{ perception_formset.empty_form.jurisdiction }}</td>
+                        <td>{{ perception_formset.empty_form.amount }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <button type="button" id="add-perception" class="btn btn-sm btn-outline-secondary mb-3">
+            Add perception
+        </button>
+
+        <button type="submit" class="btn btn-primary">Register credit note</button>
+        <a href="{% url 'purchases:purchase_workspace' purchase.pk %}" class="btn btn-outline-secondary">Cancel</a>
+    </form>
+</div>
+<script>
+    document.getElementById("add-perception").addEventListener("click", function () {
+        const totalForms = document.getElementById("id_perceptions-TOTAL_FORMS");
+        const newIndex = Number(totalForms.value);
+        const templateRow = document.getElementById("perception-empty-form");
+        const newRow = templateRow.cloneNode(true);
+        newRow.removeAttribute("id");
+        newRow.classList.remove("d-none");
+        newRow.innerHTML = newRow.innerHTML.replaceAll("__prefix__", String(newIndex));
+        templateRow.before(newRow);
+        totalForms.value = String(newIndex + 1);
+    });
+</script>
+{% endblock %}

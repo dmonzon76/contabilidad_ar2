@@ -4,91 +4,98 @@
 
 <div class="container-fluid mt-4">
 
-    <!-- PURCHASE HEADER -->
+   <!-- PURCHASE HEADER -->
+
+<div class="card shadow-sm mb-4">
+
+    <div class="card-header d-flex justify-content-between align-items-center">
+
+        <div>
+            <div class="text-muted small text-uppercase">
+                Purchase Workspace
+            </div>
+
+            <h3 class="mb-0">
+                Invoice: {{ purchase.invoice_number }}
+            </h3>
+        </div>
+
+        <div class="d-flex gap-2">
+            {% if purchase.is_active %}
+            <a href="{% url 'purchases:supplier_credit_note_create' purchase.pk %}"
+               class="btn btn-primary btn-sm">
+                Register Supplier Credit Note
+            </a>
+            {% endif %}
+            <a href="{% url 'purchases:purchase_list' %}"
+               class="btn btn-outline-secondary btn-sm">
+                Back to Purchases
+            </a>
+        </div>
+
+    </div>
+
+    <div class="card-body">
+
+        <div class="row g-3">
+
+            <div class="col-md-4">
+                <strong>Supplier</strong>
+                <br>
+                {{ purchase.supplier.name }}
+            </div>
+
+            <div class="col-md-4">
+                <strong>Date</strong>
+                <br>
+                {{ purchase.date }}
+            </div>
+
+            <div class="col-md-4">
+                <strong>Total Amount</strong>
+                <br>
+                ${{ purchase.total_amount }}
+            </div>
+
+            <div class="col-md-4">
+                <strong>Purchase Type</strong>
+                <br>
+                {{ purchase.get_purchase_type_display }}
+            </div>
+
+            <div class="col-md-4">
+                <strong>Settlement Type</strong>
+                <br>
+                {{ purchase.get_settlement_type_display }}
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
 
     <div class="card shadow-sm mb-4">
-
         <div class="card-header d-flex justify-content-between align-items-center">
-
-            <div>
-
-                <div class="text-muted small text-uppercase">
-                    Purchase Workspace
-                </div>
-
-                <h3 class="mb-0">
-                    Invoice: {{ purchase.invoice_number }}
-                </h3>
-
-            </div>
-
-            <div class="d-flex gap-2">
-
-                <a
-                    href="{% url 'purchases:purchase_edit' purchase.id %}"
-                    class="btn btn-warning btn-sm"
-                >
-                    Edit
-                </a>
-
-                <a
-                    href="{% url 'purchases:purchase_delete' purchase.id %}"
-                    class="btn btn-danger btn-sm"
-                    onclick="return confirm('Are you sure you want to delete this purchase? This will revert inventory and accounting movements.')"
-                >
-                    Delete
-                </a>
-
-            </div>
-            <div class="col-md-4">
-
-            <strong>Purchase Type</strong>
-            <br>
-            {{ purchase.get_purchase_type_display }}
-
+            <strong>Supplier Credit Notes</strong>
+            <a href="{% url 'purchases:supplier_credit_note_list' %}" class="btn btn-sm btn-outline-secondary">
+                View all
+            </a>
         </div>
-
-        <div class="col-md-4">
-
-            <strong>Settlement Type</strong>
-            <br>
-            {{ purchase.get_settlement_type_display }}exit()
-
-        </div>
-        </div>
-
         <div class="card-body">
-
-            <div class="row">
-
-                <div class="col-md-4">
-
-                    <strong>Supplier</strong>
-                    <br>
-                    {{ purchase.supplier.name }}
-
-                </div>
-
-                <div class="col-md-4">
-
-                    <strong>Date</strong>
-                    <br>
-                    {{ purchase.date }}
-
-                </div>
-
-                <div class="col-md-4">
-
-                    <strong>Total Amount</strong>
-                    <br>
-                    ${{ purchase.total_amount }}
-
-                </div>
-
+            {% for note in supplier_credit_notes %}
+            <div class="d-flex justify-content-between border-bottom py-2">
+                <span>{{ note.number }} — {{ note.date|date:"d/m/Y" }}</span>
+                <span>
+                    ${{ note.amount|floatformat:2 }}
+                    <a href="{% url 'purchases:supplier_credit_note_detail' note.pk %}"
+                       class="btn btn-sm btn-outline-primary ms-2">View</a>
+                </span>
             </div>
-
+            {% empty %}
+            <p class="text-muted mb-0">No supplier credit notes registered.</p>
+            {% endfor %}
         </div>
-
     </div>
 
     <!-- PURCHASE LINES -->
@@ -452,13 +459,7 @@
 
     <div class="mt-4">
 
-        <a
-            href="{% url 'purchases:purchase_edit' purchase.id %}"
-            class="btn btn-warning"
-        >
-            Edit Purchase
-        </a>
-
+        
         <a
             href="{% url 'purchases:purchase_list' %}"
             class="btn btn-secondary"

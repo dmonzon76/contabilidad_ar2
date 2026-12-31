@@ -1,5 +1,7 @@
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.shortcuts import redirect, render
+from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
@@ -17,6 +19,7 @@ from accounting.utils.period_validation import (
     NoOpenPeriodError,
     get_open_period_for_date,
 )
+from core.services.module_permission_service import ModulePermissionService
 from purchases.forms.purchase import (
     PurchaseForm,
     PurchaseLineFormSet,
@@ -31,7 +34,23 @@ from purchases.models.purchase import Purchase
 # ============================================================
 
 
-class PurchaseListView(ListView):
+class PurchasePermissionMixin(LoginRequiredMixin):
+    permission_action = "view"
+
+    def dispatch(self, request, *args, **kwargs):
+        if not ModulePermissionService.has_permission(
+            request.user,
+            "PURCHASES",
+            self.permission_action,
+        ):
+            raise PermissionDenied
+
+        return super().dispatch(request, *args, **kwargs)
+
+
+
+class PurchaseListView(PurchasePermissionMixin, ListView):
+    permission_action = "view"
     model = Purchase
     template_name = "purchases/purchases/list.html"
     context_object_name = "purchases"
@@ -45,7 +64,8 @@ class PurchaseListView(ListView):
 # ============================================================
 
 
-class PurchaseWorkspaceView(DetailView):
+class PurchaseWorkspaceView(PurchasePermissionMixin, DetailView):
+    permission_action = "view"
     model = Purchase
     template_name = "purchases/purchases/workspace.html"
     context_object_name = "purchase"
@@ -61,37 +81,9 @@ class PurchaseWorkspaceView(DetailView):
         context["inventory_movements"] = purchase.inventory_movements.all()
         context["journal_entries"] = purchase.journal_entries.all()
         context["cc_movements"] = purchase.account_movements.all()
+        context["supplier_credit_notes"] = purchase.supplier_credit_notes.all()
 
         return context
-
-
-# ============================================================
-# CREAR COMPRA (FUNCIÓN)
-# ============================================================
-
-
-def purchase_create(request):
-    if request.method == "POST":
-        form = PurchaseForm(request.POST)
-
-        if form.is_valid():
-            purchase = form.save(commit=False)
-
-            # VALIDACIÓN CONTABLE
-            try:
-                period = get_open_period_for_date(purchase.date)
-                purchase.period = period
-            except NoOpenPeriodError as e:
-                form.add_error(None, str(e))
-                return render(request, "purchases/purchase_form.html", {"form": form})
-
-            purchase.save()
-            return redirect("purchases:purchase_list")
-
-    else:
-        form = PurchaseForm()
-
-    return render(request, "purchases/purchase_form.html", {"form": form})
 
 
 # ============================================================
@@ -99,7 +91,8 @@ def purchase_create(request):
 # ============================================================
 
 
-class PurchaseCreateView(CreateView):
+class PurchaseCreateView(PurchasePermissionMixin, CreateView):
+    permission_action = "create"
     model = Purchase
     form_class = PurchaseForm
     template_name = "purchases/purchases/form.html"
@@ -165,20 +158,24 @@ class PurchaseCreateView(CreateView):
             if all(formsets_valid.values()):
                 with transaction.atomic():
                     purchase.save()
+
                     for formset in formsets.values():
                         formset.instance = purchase
                         formset.save()
+
                     purchase.calculate_totals()
                     AccountingService.post_purchase(purchase)
+                    inventory.integration.update_inventory_from_purchase(purchase)
+
+                    if purchase.generates_supplier_ledger:
+                        create_supplier_cc_from_purchase(purchase)
 
                 self.object = purchase
-                inventory.integration.update_inventory_from_purchase(purchase)
-
-                if purchase.generates_supplier_ledger:
-                    create_supplier_cc_from_purchase(purchase)
-
                 return redirect(
-                    reverse_lazy("purchases:purchase_workspace", kwargs={"pk": purchase.pk})
+                    reverse_lazy(
+                        "purchases:purchase_workspace",
+                        kwargs={"pk": purchase.pk},
+                    ),
                 )
 
             invalid_sections = [formset_labels[name] for name, is_valid in formsets_valid.items() if not is_valid]
@@ -201,7 +198,7 @@ class PurchaseCreateView(CreateView):
 # ============================================================
 
 
-class PurchaseUpdateView(UpdateView):
+class PurchaseUpdateView(PurchasePermissionMixin, UpdateView):
     model = Purchase
     form_class = PurchaseForm
     template_name = "purchases/purchases/form.html"
@@ -255,31 +252,39 @@ class PurchaseUpdateView(UpdateView):
             formsets = self._get_formsets(purchase)
 
             if all(formset.is_valid() for formset in formsets.values()):
-               with transaction.atomic():
-                purchase.save()
+                with transaction.atomic():
+                    purchase.save()
 
-                for formset in formsets.values():
-                    formset.instance = purchase
-                    formset.save()
+                    for formset in formsets.values():
+                        formset.instance = purchase
+                        formset.save()
 
-                purchase.calculate_totals()
+                    purchase.calculate_totals()
+                    inventory.integration.update_inventory_from_purchase(purchase)
+                    AccountingService.post_purchase(purchase)
 
-                inventory.integration.update_inventory_from_purchase(
-                    purchase,
+                    if purchase.generates_supplier_ledger:
+                        create_supplier_cc_from_purchase(purchase)
+
+                self.object = purchase
+                return redirect(self.get_success_url())
+
+            return self.render_to_response(
+                self.get_context_data(
+                    form=form,
+                    **formsets,
                 )
+            )
 
-                AccountingService.post_purchase(
-                    purchase,
-                )
+        return self.render_to_response(
+            self.get_context_data(
+                form=form,
+                **self._get_formsets(purchase),
+            )
+        )
 
-                if purchase.generates_supplier_ledger:
-                    create_supplier_cc_from_purchase(
-                        purchase,
-                    )
-
-            self.object = purchase
-            def get_success_url(self):
-                    return reverse_lazy("purchases:purchase_workspace", kwargs={"pk": self.object.pk})
+    def get_success_url(self):
+        return reverse_lazy("purchases:purchase_workspace", kwargs={"pk": self.object.pk})
 
 
 # ============================================================

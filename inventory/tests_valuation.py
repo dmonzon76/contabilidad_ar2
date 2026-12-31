@@ -199,6 +199,22 @@ class WeightedAverageValuationTest(SimpleTestCase):
                 outgoing_quantity=Decimal("1.00"),
             )
 
+    def test_outbound_rejects_non_finite_quantity(self):
+        with self.assertRaises(InvalidInventoryQuantityError):
+            self.strategy.calculate_outbound(
+                current_quantity=Decimal("10.00"),
+                current_average_cost=Decimal("100.0000"),
+                outgoing_quantity=Decimal("NaN"),
+            )
+
+    def test_outbound_rejects_non_finite_average_cost(self):
+        with self.assertRaises(InvalidInventoryCostError):
+            self.strategy.calculate_outbound(
+                current_quantity=Decimal("10.00"),
+                current_average_cost=Decimal("Infinity"),
+                outgoing_quantity=Decimal("1.00"),
+            )
+
     def test_cost_precision_is_configurable(self):
         result = self.strategy.calculate_inbound(
             current_quantity=Decimal("1.00"),

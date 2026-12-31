@@ -9,3 +9,8 @@ from .purchase import (
     PurchaseRetention,
     PurchaseTax,
 )
+from .supplier_credit_note import (
+    SupplierCreditNote,
+    SupplierCreditNoteLine,
+    SupplierCreditNotePerception,
+)

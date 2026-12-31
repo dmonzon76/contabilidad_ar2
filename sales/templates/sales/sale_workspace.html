@@ -482,6 +482,7 @@
     <!-- RELATED DOCUMENTS -->
 
     {% if sale.status == "ISSUED" %}
+    {% if can_update_sale_items %}
 
     <div class="card shadow-sm mb-4">
 
@@ -590,6 +591,7 @@
 
     {% endif %}
 
+    {% endif %}
 
     <!-- FOOTER ACTIONS -->
 

@@ -39,9 +39,16 @@ class InventoryValidationTests(BaseSalesTestCase):
             price=Decimal("100.00"),
         )
 
+        Location.objects.create(
+            company=company,
+            code="MAIN",
+            name="Main Warehouse",
+        )
+
         sale = Sale.objects.create(
             company=company,
             customer=customer,
+            date=date(2026, 11, 15),
         )
 
         SaleItem.objects.create(
@@ -52,7 +59,7 @@ class InventoryValidationTests(BaseSalesTestCase):
             unit_price=Decimal("100"),
         )
 
-        with self.assertRaises(ValidationError):
+        with self.assertRaisesRegex(ValidationError, "not registered in inventory"):
             inventory.integration.validate_inventory_before_issue(sale)
 
     def test_post_sale_creates_journal_entry(self):
@@ -130,6 +137,7 @@ class InventoryValidationTests(BaseSalesTestCase):
         sale = Sale.objects.create(
             company=company,
             customer=customer,
+            date=date(2026, 11, 15),
         )
 
         sale.total_amount = Decimal("1000")
@@ -177,12 +185,15 @@ class InventoryValidationTests(BaseSalesTestCase):
             product=product,
             location=location,
             quantity=Decimal("100"),
+            average_cost=Decimal("100.0000"),
+            inventory_value=Decimal("10000.00"),
             min_stock=Decimal("0"),
         )
 
         sale = Sale.objects.create(
             company=company,
             customer=customer,
+            date=date(2026, 11, 15),
         )
 
         SaleItem.objects.create(
@@ -280,6 +291,7 @@ class InventoryValidationTests(BaseSalesTestCase):
         sale = Sale.objects.create(
             company=company,
             customer=customer,
+            date=date(2026, 11, 15),
         )
 
         sale.total_amount = Decimal("1000")
@@ -370,6 +382,7 @@ class InventoryValidationTests(BaseSalesTestCase):
         sale = Sale.objects.create(
             company=company,
             customer=customer,
+            date=date(2026, 11, 15),
         )
 
         sale.total_amount = Decimal("1000")

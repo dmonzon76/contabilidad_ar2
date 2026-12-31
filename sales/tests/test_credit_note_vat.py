@@ -1,11 +1,12 @@
 from decimal import Decimal
 
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Group, User
 from django.urls import reverse
 
 from accounting.models import Account, JournalEntry
 from accounting.services.accounting_service import AccountingService
 from company.models import CompanyUser
+from core.models import DashboardModule, ModuleCategory, RoleModule
 from fiscal.models import Tax
 from inventory.models import InventoryItem, Location
 from products.models import Product
@@ -25,6 +26,10 @@ class CreditNoteVATTests(BaseSalesTestCase):
             username="credit_note_vat_test",
             password="test-password",
         )
+    
+        # Create a group and assign the user to it
+        group = Group.objects.create(name="Credit Note VAT Test")
+        self.user.groups.add(group)
 
         CompanyUser.objects.create(
             user=self.user,
@@ -33,7 +38,34 @@ class CreditNoteVATTests(BaseSalesTestCase):
             is_active=True,
             is_default=True,
         )
+        group = Group.objects.create(
+            name="SALES_VAT_TEST",
+        )
 
+        self.user.groups.add(group)
+
+        category = ModuleCategory.objects.create(
+            code="SALES_VAT_TEST",
+            name="Sales VAT Test",
+            is_active=True,
+        )
+
+        module = DashboardModule.objects.create(
+            category=category,
+            code="SALES",
+            name="Sales",
+            url_name="sales:sale_list",
+            is_active=True,
+        )
+
+        RoleModule.objects.create(
+            role=group,
+            module=module,
+            can_view=True,
+            can_create=True,
+            can_update=True,
+            can_delete=False,
+        )
         self.client.force_login(self.user)
 
         session = self.client.session

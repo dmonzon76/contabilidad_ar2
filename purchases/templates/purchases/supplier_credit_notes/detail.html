@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2>Supplier Credit Note {{ credit_note.number }}</h2>
+            <div class="text-muted">{{ credit_note.supplier.name }} — {{ credit_note.date|date:"d/m/Y" }}</div>
+        </div>
+        <a href="{% url 'purchases:supplier_credit_note_list' %}" class="btn btn-outline-secondary">Back to list</a>
+    </div>
+
+    <div class="erp-card p-3 mb-3">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Original purchase</dt>
+            <dd class="col-sm-9">
+                <a href="{% url 'purchases:purchase_workspace' credit_note.purchase.pk %}">
+                    {{ credit_note.purchase.invoice_number }}
+                </a>
+            </dd>
+            <dt class="col-sm-3">Reason</dt>
+            <dd class="col-sm-9">{{ credit_note.reason|default:"-" }}</dd>
+            <dt class="col-sm-3">Total</dt>
+            <dd class="col-sm-9">${{ credit_note.amount|floatformat:2 }}</dd>
+        </dl>
+    </div>
+
+    <div class="erp-card p-3 mb-3">
+        <h4>Credit lines</h4>
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Purchase line</th>
+                        <th>Reason</th>
+                        <th class="text-end">Quantity</th>
+                        <th class="text-end">Net</th>
+                        <th>Tax</th>
+                        <th class="text-end">Tax amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for line in lines %}
+                    <tr>
+                        <td>{{ line.purchase_line.description }}</td>
+                        <td>{{ line.reason_label }}</td>
+                        <td class="text-end">{{ line.quantity }}</td>
+                        <td class="text-end">${{ line.amount|floatformat:2 }}</td>
+                        <td>{{ line.tax|default:"-" }}</td>
+                        <td class="text-end">${{ line.tax_amount|floatformat:2 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if perceptions %}
+        <h5>Perceptions</h5>
+        <ul class="mb-0">
+            {% for perception in perceptions %}
+            <li>{{ perception.tax.name }} {{ perception.jurisdiction }} — ${{ perception.amount|floatformat:2 }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </div>
+
+    <div class="erp-card p-3">
+        <h4>Integrations</h4>
+        <p class="mb-1">
+            <strong>Supplier current account:</strong>
+            {% if account_movement %}Registered as {{ account_movement.get_movement_type_display }}.${{ account_movement.amount|floatformat:2 }}{% else %}Not found{% endif %}
+        </p>
+        <p class="mb-1">
+            <strong>Journal entry:</strong>
+            {% if journal_entry %}
+                <a href="{% url 'accounting:journal_detail' journal_entry.id %}">#{{ journal_entry.pk }}</a>
+            {% else %}Not found{% endif %}
+        </p>
+        <p class="mb-0"><strong>Inventory movements:</strong> {{ inventory_movements|length }}</p>
+    </div>
+</div>
+{% endblock %}

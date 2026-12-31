@@ -2,7 +2,7 @@ import logging
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
@@ -12,6 +12,7 @@ from django.views.generic import CreateView, DetailView, ListView
 from accounting.models import AccountMovement, JournalEntry
 from accounting.services import AccountingService
 from accounting.utils.period_validation import NoOpenPeriodError, get_open_period_for_date
+from core.middleware.active_company import get_active_company_from_request
 from core.services.module_permission_service import ModulePermissionService
 from inventory.integration import update_inventory_from_sale, validate_inventory_before_issue
 from inventory.models import InventoryMovement
@@ -63,7 +64,21 @@ class SaleWorkspaceView(DetailView):
             )
             .order_by("-date")
         )
+        context["can_update_sale_items"] = (
+            ModulePermissionService.has_permission(
+                self.request.user,
+                "SALES",
+                "update",
+            )
+        )
 
+        context["can_delete_sale_items"] = (
+            ModulePermissionService.has_permission(
+                self.request.user,
+                "SALES",
+                "delete",
+            )
+        )
         context["customer_movements"] = (
             AccountMovement.objects.filter(
                 sale=sale,
@@ -199,10 +214,22 @@ def sale_item_add(request, sale_id):
 @login_required
 @require_POST
 def sale_item_delete(request, pk):
+    if not ModulePermissionService.has_permission(
+        request.user,
+        "SALES",
+        "delete",
+    ):
+        raise PermissionDenied("You do not have permission to delete sale items.")
+
+    company = get_active_company_from_request(request)
+
+    if company is None:
+        raise PermissionDenied("No active company selected.")
+
     item = get_object_or_404(
         SaleItem,
         pk=pk,
-        sale__company_id=request.session.get("active_company_id"),
+        sale__company=company,
     )
 
     sale = item.sale
@@ -232,14 +259,29 @@ def sale_item_delete(request, pk):
 
 @login_required
 @require_POST
-@login_required
-@require_POST
 def issue_sale(request, pk):
+    if not ModulePermissionService.has_permission(
+        request.user,
+        "SALES",
+        "approve",
+    ):
+        raise PermissionDenied(
+            "You do not have permission to issue sales."
+        )
+
+    company = get_active_company_from_request(request)
+
+    if company is None:
+        raise PermissionDenied(
+            "No active company selected."
+        )
+
     sale = get_object_or_404(
         Sale,
         pk=pk,
-        company_id=request.session.get("active_company_id"),
+        company=company,
     )
+   
 
     if sale.status != "DRAFT":
         messages.warning(
@@ -327,10 +369,22 @@ def issue_sale(request, pk):
 
 
 def sale_delete(request, pk):
+    if not ModulePermissionService.has_permission(
+        request.user,
+        "SALES",
+        "delete",
+    ):
+        raise PermissionDenied("You do not have permission to delete sale items.")
+
+    company = get_active_company_from_request(request)
+
+    if company is None:
+        raise PermissionDenied("No active company selected.")
+
     sale = get_object_or_404(
         Sale,
         pk=pk,
-        company_id=request.session.get("active_company_id"),
+        company=company,
     )
 
     # VALIDACIÓN CONTABLE
@@ -366,10 +420,22 @@ def get_voucher_type_for_customer(customer):
 
 @login_required
 def sale_item_edit(request, pk):
+    if not ModulePermissionService.has_permission(
+        request.user,
+        "SALES",
+        "update",
+    ):
+        raise PermissionDenied("You do not have permission to edit sale items.")
+
+    company = get_active_company_from_request(request)
+
+    if company is None:
+        raise PermissionDenied("No active company selected.")
+
     item = get_object_or_404(
         SaleItem,
         pk=pk,
-        sale__company_id=request.session.get("active_company_id"),
+        sale__company=company,
     )
 
     sale = item.sale

@@ -10,6 +10,9 @@
     <a href="{% url 'purchases:supplier_list' %}" class="btn btn-outline-secondary mb-3 ms-2">
         Suppliers
     </a>
+    <a href="{% url 'purchases:supplier_credit_note_list' %}" class="btn btn-outline-secondary mb-3 ms-2">
+        Supplier Credit Notes
+    </a>
 
     <table class="table table-sm table-striped">
         <thead>
@@ -30,8 +33,16 @@
                 <td>{{ p.invoice_number }}</td>
                 <td>{{ p.total_amount }}</td>
                 <td class="text-end">
-                    <a href="{% url 'purchases:purchase_workspace' p.id %}">View</a> |
-                    <a href="{% url 'purchases:purchase_edit' p.id %}">Edit</a>
+                    <a href="{% url 'purchases:purchase_workspace' p.id %}"
+                       class="btn btn-sm btn-outline-primary">
+                        View
+                    </a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5" class="text-center text-muted">
+                    No purchases found.
                 </td>
             </tr>
             {% endfor %}

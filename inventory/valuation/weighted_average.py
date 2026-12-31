@@ -133,6 +133,12 @@ class WeightedAverageValuation(InventoryValuationStrategy):
             outgoing_quantity,
         )
 
+        if not current_quantity.is_finite() or not outgoing_quantity.is_finite():
+            raise InvalidInventoryQuantityError("Inventory quantities must be finite.")
+
+        if not current_average_cost.is_finite():
+            raise InvalidInventoryCostError("Inventory average cost must be finite.")
+
         if current_quantity < ZERO:
             raise InvalidInventoryQuantityError("Current inventory quantity cannot be negative.")
 

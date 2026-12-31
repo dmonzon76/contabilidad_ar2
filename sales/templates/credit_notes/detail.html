@@ -244,7 +244,7 @@ Credit Note {{ credit_note.number }}
             Back to Sale
         </a>
 
-        {% if credit_note.status == "DRAFT" %}
+        {% if credit_note.status == "DRAFT" and can_approve_credit_notes %}
             <form
                 method="post"
                 action="{% url 'sales:credit_note_issue' credit_note.pk %}"

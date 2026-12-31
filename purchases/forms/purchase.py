@@ -2,6 +2,7 @@ from decimal import Decimal
 from typing import cast
 
 from django import forms
+from django.db.models import Q
 from django.forms import inlineformset_factory
 
 from accounting.models import Account
@@ -159,6 +160,7 @@ class PurchaseLineForm(forms.ModelForm):
         )
 
         self.fields["tax"].queryset = Tax.objects.filter(
+            Q(is_vat=True) | Q(is_exempt=True) | Q(is_non_taxed=True),
             enabled=True,
         )
 
