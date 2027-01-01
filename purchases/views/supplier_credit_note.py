@@ -20,9 +20,11 @@ from purchases.models import (
     SupplierCreditNotePerception,
 )
 from purchases.services.supplier_credit_note_service import SupplierCreditNoteService
+from purchases.views.purchase import PurchasePermissionMixin
 
 
-class SupplierCreditNoteListView(ListView):
+class SupplierCreditNoteListView(PurchasePermissionMixin, ListView):
+    permission_action = "view"
     model = SupplierCreditNote
     template_name = "purchases/supplier_credit_notes/list.html"
     context_object_name = "credit_notes"
@@ -40,7 +42,8 @@ class SupplierCreditNoteListView(ListView):
         )
 
 
-class SupplierCreditNoteDetailView(DetailView):
+class SupplierCreditNoteDetailView(PurchasePermissionMixin, DetailView):
+    permission_action = "view"
     model = SupplierCreditNote
     template_name = "purchases/supplier_credit_notes/detail.html"
     context_object_name = "credit_note"

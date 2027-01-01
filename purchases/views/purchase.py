@@ -38,6 +38,9 @@ class PurchasePermissionMixin(LoginRequiredMixin):
     permission_action = "view"
 
     def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+
         if not ModulePermissionService.has_permission(
             request.user,
             "PURCHASES",
@@ -46,7 +49,6 @@ class PurchasePermissionMixin(LoginRequiredMixin):
             raise PermissionDenied
 
         return super().dispatch(request, *args, **kwargs)
-
 
 
 class PurchaseListView(PurchasePermissionMixin, ListView):
@@ -58,6 +60,16 @@ class PurchaseListView(PurchasePermissionMixin, ListView):
     def get_queryset(self):
         return Purchase.objects.filter(company_id=self.request.session.get("active_company_id"))
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+
+        context["can_create_purchases"] = ModulePermissionService.has_permission(
+            self.request.user,
+            "PURCHASES",
+            "create",
+        )
+
+        return context
 
 # ============================================================
 # DETALLE DE COMPRA
@@ -82,6 +94,14 @@ class PurchaseWorkspaceView(PurchasePermissionMixin, DetailView):
         context["journal_entries"] = purchase.journal_entries.all()
         context["cc_movements"] = purchase.account_movements.all()
         context["supplier_credit_notes"] = purchase.supplier_credit_notes.all()
+
+        context["can_create_purchases"] = ModulePermissionService.has_permission(
+            self.request.user,
+            "PURCHASES",
+            "create",
+        )
+
+        return context
 
         return context
 
@@ -310,10 +330,3 @@ class PurchaseDeleteView(DetailView):
         return redirect("purchases:purchase_list")
 
 
-# ============================================================
-# RECALCULAR COMPRA
-# ============================================================
-
-
-def purchase_recalculate(request):
-    return redirect("purchases:purchase_list")

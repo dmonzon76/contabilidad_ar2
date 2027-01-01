@@ -10,7 +10,6 @@ from purchases.views.purchase import (
     PurchaseCreateView,
     PurchaseListView,
     PurchaseWorkspaceView,
-    purchase_recalculate,
 )
 from purchases.views.supplier import (
     supplier_create,
@@ -34,7 +33,7 @@ urlpatterns = [
     path("", PurchaseListView.as_view(), name="purchase_list"),
     path("<int:pk>/", PurchaseWorkspaceView.as_view(), name="purchase_workspace"),
     path("new/", PurchaseCreateView.as_view(), name="purchase_create"),
-    path("recalculate/", purchase_recalculate, name="purchase_recalculate"),
+   
     # Supplier credit notes
     path(
         "supplier-credit-notes/",

@@ -2,6 +2,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
 from core.middleware.active_company import get_active_company_from_request
 from core.services.module_permission_service import ModulePermissionService
@@ -50,13 +51,35 @@ def supplier_create(request):
 @login_required
 def supplier_list(request):
     check_supplier_permission(request, "view")
+
     company = get_active_company_from_request(request)
+
     suppliers = Supplier.objects.filter(company=company).order_by("name")
-    return render(request, "purchases/supplier_list.html", {"suppliers": suppliers})
+
+    context = {
+        "suppliers": suppliers,
+        "can_create_suppliers": ModulePermissionService.has_permission(
+            request.user,
+            "PURCHASES",
+            "create",
+        ),
+        "can_edit_suppliers": ModulePermissionService.has_permission(
+            request.user,
+            "PURCHASES",
+            "update",
+        ),
+    }
+
+    return render(
+        request,
+        "purchases/supplier_list.html",
+        context,
+    )
 
 
 @login_required
 def supplier_edit(request, supplier_id):
+    check_supplier_permission(request, "update")
     company = get_active_company_from_request(request)
     supplier = get_object_or_404(Supplier, id=supplier_id, company=company)
 
@@ -101,3 +124,24 @@ def supplier_tax_edit(request, supplier_id):
         "purchases/supplier_tax_profile_form.html",
         {"supplier": supplier, "form": form},
     )
+
+def test_operator_without_update_permission_cannot_edit_supplier(self):
+        supplier = Supplier.objects.create(
+            company=self.company,
+            name="Supplier Permission Test",
+            tax_id="30722222226",
+        )
+
+        self.permission.can_update = False
+        self.permission.save(update_fields=["can_update"])
+
+        self.activate_company(self.operator)
+
+        response = self.client.get(
+            reverse(
+                "purchases:supplier_edit",
+                kwargs={"supplier_id": supplier.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 403)

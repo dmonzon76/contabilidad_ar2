@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "suppliers.apps.SuppliersConfig",
     "products.apps.ProductsConfig",
     "payroll.apps.PayrollConfig",
+    "treasury.apps.TreasuryConfig",
 ]
 
 # =============================================================================

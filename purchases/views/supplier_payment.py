@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import DecimalField, F, Sum, Value
 from django.db.models.functions import Coalesce
@@ -10,6 +10,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 
 from core.decorators import company_required
+from core.services.module_permission_service import ModulePermissionService
 from purchases.forms.payment import PaymentForm
 from purchases.models.purchase import Purchase
 from purchases.services.payment_allocation_service import PaymentAllocationService
@@ -31,7 +32,15 @@ class SupplierPaymentCreateView(View):
     template_name = "purchases/supplier_payment_create.html"
 
     ZERO = Decimal("0.00")
+    def dispatch(self, request, *args, **kwargs):
+        if not ModulePermissionService.has_permission(
+            request.user,
+            "PURCHASES",
+            "create",
+        ):
+            raise PermissionDenied
 
+        return super().dispatch(request, *args, **kwargs)
     def get_supplier(self, request, supplier_id):
         return get_object_or_404(
             Supplier,

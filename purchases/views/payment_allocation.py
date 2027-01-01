@@ -22,6 +22,9 @@ class PaymentAllocationView(LoginRequiredMixin, View):
     template_name = "purchases/purchases/payment_allocation.html"
 
     def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+
         if not ModulePermissionService.has_permission(
             request.user,
             "PURCHASES",

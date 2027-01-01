@@ -1,35 +1,60 @@
 {% extends "base.html" %}
 
 {% block content %}
+
 <h2 class="erp-title-page">Suppliers</h2>
 
 <div class="erp-card p-3">
-    <a href="{% url 'purchases:supplier_create' %}" class="btn btn-primary mb-3">New Supplier</a>
-    <a href="{% url 'purchases:purchase_list' %}" class="btn btn-secondary mb-3">Back to purchases</a>
 
-    <table class="table table-sm">
+    {% if can_create_suppliers %}
+    <a href="{% url 'purchases:supplier_create' %}"
+       class="btn btn-primary mb-3">
+        New Supplier
+    </a>
+    {% endif %}
+
+    <a href="{% url 'purchases:purchase_list' %}"
+       class="btn btn-outline-secondary mb-3">
+        Back to Purchases
+    </a>
+
+    <table class="table table-sm table-striped">
         <thead>
             <tr>
                 <th>Name</th>
                 <th>Email</th>
                 <th>Phone</th>
-                <th></th>
+                <th class="text-end">Actions</th>
             </tr>
         </thead>
+
         <tbody>
             {% for s in suppliers %}
             <tr>
                 <td>{{ s.name }}</td>
-                <td>{{ s.email }}</td>
-                <td>{{ s.phone }}</td>
-                <td>
-                    <a href="{% url 'purchases:supplier_edit' s.id %}">Edit</a>
+                <td>{{ s.email|default:"-" }}</td>
+                <td>{{ s.phone|default:"-" }}</td>
+
+                <td class="text-end">
+                    {% if can_edit_suppliers %}
+                    <a href="{% url 'purchases:supplier_edit' s.id %}"
+                       class="btn btn-sm btn-outline-primary">
+                        Edit
+                    </a>
+                    {% endif %}
                 </td>
             </tr>
+
             {% empty %}
-            <tr><td colspan="4">No suppliers yet.</td></tr>
+            <tr>
+                <td colspan="4" class="text-center text-muted">
+                    No suppliers found.
+                </td>
+            </tr>
             {% endfor %}
         </tbody>
     </table>
+
 </div>
+
 {% endblock %}

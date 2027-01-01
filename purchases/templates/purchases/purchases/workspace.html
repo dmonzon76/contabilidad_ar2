@@ -21,7 +21,7 @@
         </div>
 
         <div class="d-flex gap-2">
-            {% if purchase.is_active %}
+            {% if purchase.is_active and can_create_purchases %}
             <a href="{% url 'purchases:supplier_credit_note_create' purchase.pk %}"
                class="btn btn-primary btn-sm">
                 Register Supplier Credit Note

@@ -9,11 +9,18 @@ from purchases.forms.payment import PaymentForm
 from purchases.models import Payment
 from purchases.services.payment_service import PaymentService
 
+# ============================================================
+# PAYMENT PERMISSIONS
+# ============================================================
+
 
 class PaymentPermissionMixin(LoginRequiredMixin):
     permission_action = "view"
 
     def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+
         if not ModulePermissionService.has_permission(
             request.user,
             "PURCHASES",
@@ -23,7 +30,13 @@ class PaymentPermissionMixin(LoginRequiredMixin):
 
         return super().dispatch(request, *args, **kwargs)
 
-class PaymentListView(ListView):
+
+# ============================================================
+# PAYMENT LIST
+# ============================================================
+
+
+class PaymentListView(PaymentPermissionMixin, ListView):
     permission_action = "view"
     model = Payment
     template_name = "purchases/purchases/payment_list.html"
@@ -33,7 +46,14 @@ class PaymentListView(ListView):
         return Payment.objects.filter(
             company_id=self.request.active_company.id,
         )
-class PaymentCreateView(CreateView):
+
+
+# ============================================================
+# CREATE PAYMENT
+# ============================================================
+
+
+class PaymentCreateView(PaymentPermissionMixin, CreateView):
     permission_action = "create"
     model = Payment
     form_class = PaymentForm
@@ -57,11 +77,7 @@ class PaymentCreateView(CreateView):
             created_by=self.request.user,
         )
 
-        return redirect(
-            "purchases:payment_list",
-        )
+        return redirect("purchases:payment_list")
 
     def get_success_url(self):
-        return reverse_lazy(
-            "purchases:payment_list",
-        )
+        return reverse_lazy("purchases:payment_list")

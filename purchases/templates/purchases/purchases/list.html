@@ -4,9 +4,11 @@
 <h2 class="erp-title-page">Purchases</h2>
 
 <div class="erp-card p-3">
+    {% if can_create_purchases %}
     <a href="{% url 'purchases:purchase_create' %}" class="btn btn-primary mb-3">
-        New Purchase
+    New Purchase
     </a>
+    {% endif %}
     <a href="{% url 'purchases:supplier_list' %}" class="btn btn-outline-secondary mb-3 ms-2">
         Suppliers
     </a>

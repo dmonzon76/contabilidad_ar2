@@ -1,4 +1,5 @@
 import logging
+import re
 
 from django.http import HttpResponseForbidden
 from django.urls import Resolver404, resolve
@@ -203,17 +204,18 @@ class RolePermissionMiddleware:
                 view_name or "",
             ]
         ).lower()
+        route_tokens = set(re.findall(r"[a-z0-9]+", route_text))
 
-        if any(token in route_text for token in self.DELETE_TOKENS):
+        if self.DELETE_TOKENS & route_tokens:
             return "delete"
 
-        if any(token in route_text for token in self.APPROVE_TOKENS):
+        if self.APPROVE_TOKENS & route_tokens:
             return "approve"
 
-        if any(token in route_text for token in self.CREATE_TOKENS):
+        if self.CREATE_TOKENS & route_tokens:
             return "create"
 
-        if any(token in route_text for token in self.UPDATE_TOKENS):
+        if self.UPDATE_TOKENS & route_tokens:
             return "update"
 
         if request.method in {

@@ -1,6 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.test import TestCase
@@ -14,7 +15,7 @@ from accounting.models import (
     JournalEntry,
     Period,
 )
-from company.models import Company
+from company.models import Company, CompanyUser
 from fiscal.models import Tax
 from inventory.integration import update_inventory_from_purchase
 from inventory.models import (
@@ -304,6 +305,21 @@ class SupplierCreditNoteIntegrationTests(TestCase):
         self.assertFalse(JournalEntry.objects.filter(source_key=f"supplier-credit-note:{note.pk}").exists())
 
     def test_purchase_scoped_credit_note_screens_render_and_register(self):
+        user = get_user_model().objects.create_superuser(
+            username="supplier_credit_note_admin_test",
+            email="supplier_credit_note_admin@example.com",
+            password="TestPassword123!",
+        )
+
+        CompanyUser.objects.create(
+            user=user,
+            company=self.company,
+            role="OWNER",
+            is_active=True,
+            is_default=True,
+        )
+
+        self.client.force_login(user)
         session = self.client.session
         session["active_company_id"] = self.company.pk
         session.save()
@@ -336,11 +352,12 @@ class SupplierCreditNoteIntegrationTests(TestCase):
                 "perceptions-MAX_NUM_FORMS": "1000",
             },
         )
+        credit_note = SupplierCreditNote.objects.get(number="NC-UI-001")
         self.assertRedirects(
             response,
             reverse(
                 "purchases:supplier_credit_note_detail",
-                args=[SupplierCreditNote.objects.get(number="NC-UI-001").pk],
+                args=[credit_note.pk],
             ),
         )
         self.assertEqual(
@@ -351,7 +368,7 @@ class SupplierCreditNoteIntegrationTests(TestCase):
             self.client.get(
                 reverse(
                     "purchases:supplier_credit_note_detail",
-                    args=[SupplierCreditNote.objects.get(number="NC-UI-001").pk],
+                    args=[credit_note.pk],
                 )
             ).status_code,
             200,
